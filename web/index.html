@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06796c">
+  <meta name="description" content="Поиск вакансий для врачей общей практики, скорой помощи и приёмных отделений в Турции.">
+  <title>HekimBul — Работа врачом в Турции</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="provinces.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5.8-8 12-8 12s-8-6.2-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.6L5 21Z"/></symbol>
+    <symbol id="general" viewBox="0 0 24 24"><path d="M5 3H3v6a5 5 0 0 0 10 0V3h-2M8 14v1.5a5.5 5.5 0 0 0 11 0V13M5 2v2m6-2v2"/><circle cx="19" cy="10" r="2.5"/></symbol>
+    <symbol id="ambulance" viewBox="0 0 24 24"><path d="M3 17H1.5V6A1.5 1.5 0 0 1 3 4.5h11V17H8m6-10h4l4.5 6v4h-2m-7 0H16M5.5 10h5M8 7.5v5m9-3V13h5"/><circle cx="5.5" cy="17.5" r="2.3"/><circle cx="18.3" cy="17.5" r="2.3"/></symbol>
+    <symbol id="emergency" viewBox="0 0 24 24"><path d="M3.3 12A5.5 5.5 0 0 1 12 5.4a5.5 5.5 0 0 1 8.7 6.6L12 21l-5.4-5.4M1 12h6l2-4 3.2 8 2.7-6 1.4 2H23"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18M9 15l2 2 4-4"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="37" height="37">Hekim<span>Bul</span></a>
+      <nav aria-label="Разделы">
+        <button id="home" aria-pressed="true">Поиск вакансий</button>
+        <button id="favorites" aria-pressed="false"><svg class="icon"><use href="#bookmark"/></svg>Сохранённые <span id="count" hidden></span></button>
+      </nav>
+      <div class="time">
+        <svg viewBox="0 0 30 20" width="24" aria-hidden="true"><rect width="30" height="20" rx="3" fill="#e52037"/><circle fill="white" cx="11" cy="10" r="6"/><circle fill="#e52037" cx="12.8" cy="10" r="4.8"/><path fill="white" d="m15 10 5.6-1.8-3.5 4.7V7.1l3.5 4.7z"/></svg>
+        Стамбул <time id="clock"></time>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="search-section" aria-label="Поиск вакансий">
+      <div class="hero">
+        <div><h1>Работа врачом в Турции</h1>
+        <p>Общая практика, скорая помощь и приёмные отделения</p></div>
+        <img src="istanbul.svg" alt="">
+      </div>
+      <form id="filters">
+        <label><svg class="icon"><use href="#general"/></svg>
+          <span>Специальность<select id="role">
+            <option value="">Все специальности</option>
+            <option value="general">Pratisyen Hekim</option>
+            <option value="ambulance">Ambulans Hekimi</option>
+            <option value="emergency">Acil Servis Hekimi</option>
+          </select></span><svg class="icon"><use href="#down"/></svg>
+        </label>
+        <label><svg class="icon"><use href="#pin"/></svg>
+          <span>Провинция<select id="city"><option value="">Вся Турция</option></select></span>
+          <svg class="icon"><use href="#down"/></svg>
+        </label>
+        <button class="primary"><svg class="icon"><use href="#search"/></svg>Найти вакансии</button>
+      </form>
+    </section>
+    <div class="columns">
+      <div id="results">
+        <div class="heading"><h2 id="heading">Поиск на сайтах</h2><button id="reset" hidden>Сбросить фильтры</button></div>
+        <p id="intro"></p>
+        <p id="storage-error" role="alert" hidden>Браузер запретил сохранение. Закладки доступны до перезагрузки страницы.</p>
+        <div id="list" aria-live="polite"></div>
+        <div id="more" hidden>
+          <h2>Поиск на сайтах</h2>
+          <div id="links"></div>
+        </div>
+      </div>
+      <aside>
+        <section class="panel">
+          <div class="panel-title"><svg class="icon"><use href="#calendar"/></svg><h3>Ежедневная лента</h3></div>
+          <div id="status" role="status">Проверяем обновления…</div>
+          <p id="sync"></p>
+          <button class="text-button" id="help">Как подключить <svg class="icon"><use href="#arrow"/></svg></button>
+        </section>
+        <section class="panel" id="quick">
+          <h3>Популярные города</h3>
+          <div id="cities"></div>
+        </section>
+      </aside>
+    </div>
+    <noscript>Для поиска вакансий включите JavaScript.</noscript>
+  </main>
+  <footer class="wrap">HekimBul · Условия работы и требования к диплому уточняйте у работодателя.</footer>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button class="plain" aria-label="Закрыть"><svg class="icon"><use href="#close"/></svg></button></form>
+    <h2 id="guide-title">Ежедневная лента</h2>
+    <p>Поиск на сайтах доступен сразу. Чтобы видеть объявления здесь, владельцу приложения нужно подключить Google Jobs через SerpApi.</p>
+    <ol>
+      <li>Получите ключ в <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">SerpApi</a> и проверьте лимит запросов.</li>
+      <li>Сохраните ключ как секрет <code>SERPAPI_KEY</code> в настройках среды, затем перезапустите сервер. Для GitHub Pages следуйте инструкции в README.</li>
+    </ol>
+    <p>Сервер запрашивает первую страницу по каждой из трёх специальностей при первом запуске и ежедневно в 08:00 по Стамбулу. Время запуска GitHub Actions может отличаться.</p>
+  </dialog>
+</body>
+</html>

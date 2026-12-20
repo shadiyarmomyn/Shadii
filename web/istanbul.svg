@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 560 235" fill="none">
+  <defs>
+    <linearGradient id="fade">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".22" stop-color="#fff"/>
+    </linearGradient>
+    <mask id="mist"><path d="M0 0h560v235H0z" fill="url(#fade)"/></mask>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#79d3c6"/><stop offset="1" stop-color="#b1e7d8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#216476"/><stop offset="1" stop-color="#328d99"/>
+    </linearGradient>
+    <path id="gull" d="M0 0q6-2 10 3 1-6 9-8" stroke="#387e80" stroke-width="2" stroke-linecap="round"/>
+    <g id="minaret">
+      <path d="M-3 0l1-54h4L3 0zM-4-40h8l-2 4h-4zm0 15h8l-2 4h-4z"/>
+      <path d="M-2-54l2-17 2 17z" fill="#318e8c"/>
+    </g>
+    <g id="wheel">
+      <circle r="15" fill="#193f51"/>
+      <circle r="9.4" fill="#f1f9f6"/>
+      <circle r="6.5" fill="#9abfc2"/>
+      <circle r="3" fill="#2a596a"/>
+    </g>
+    <path id="cypress" d="M0 0c-9-4-4-30 0-37 5 10 8 34 0 37z"/>
+  </defs>
+
+  <!-- Bosphorus skyline -->
+  <g mask="url(#mist)">
+    <circle cx="163" cy="105" r="63" fill="#ffe4a0"/>
+    <path d="M25 95h100c-3-6-9-8-17-7-6-15-29-16-36-2-10-5-18-2-22 5-8-2-17-2-25 4zm176-34h70c-6-4-11-5-18-4-4-9-17-14-26-4-11-2-15 1-17 5zM354 44h89c-5-5-14-7-20-6-6-14-24-13-31-3-7-4-16-2-20 5q-10 0-18 4z" fill="#fff" opacity=".74"/>
+    <use xlink:href="#gull" transform="translate(111 47) scale(.83)"/>
+    <use xlink:href="#gull" transform="translate(215 29) scale(.7)"/>
+    <use xlink:href="#gull" transform="translate(235 39) scale(.53)"/>
+    <use xlink:href="#gull" transform="translate(316 55) scale(.74)"/>
+    <use xlink:href="#gull" transform="translate(336 42) scale(.48)"/>
+    <path fill="#b2e4d7" d="M0 116q40-14 93 7 78 20 136-4t100 2c40 13 87-37 127-30s62-16 104-17v83H0z"/>
+    <path fill="#95d8cc" d="M0 134l43-6 16-7h34l30 7 27 12h62v-13h7v-5h14v6h6v-12h5v-4h3v4h4v15h9v-12h12v11h11v-5h17v11h9v-7h6v-5h12v8h15v-10h6v-5h9v9h11v-15h15v5h8v-10h11v5h5V92h11v14h11V89h4v-4h5v4h4v14h15v-6h16v4h13V89h10v9h16V82h12v11h7v-9h12v-6h17v-9h9v86H0z"/>
+    <path fill="#79c6ba" d="M0 147l36-11h68l20 5h110l28-3c54-7 74 4 126-15s88-8 119-24q21-11 53-10v68H0z"/>
+    <!-- Galata Tower -->
+    <g transform="translate(75 0)">
+      <path fill="#51a9a2" d="M-11 146l2-45h18l2 45zM-14 92h28v9h-28z"/>
+      <path fill="#318c8c" d="M-14 101h28l-5 6H-9zm-2-9L0 62l16 30z"/>
+      <path stroke="#318c8c" stroke-width="1.5" d="M0 64v-7"/>
+      <path stroke="#d6efe0" stroke-width="4" stroke-dasharray="2 3" d="M-11 97h23"/>
+      <path stroke="#318c8c" stroke-width="2.5" d="M-4 112v5m8-5v5m-8 5v5m8-5v5"/>
+    </g>
+    <!-- Mosque and minarets -->
+    <g fill="#4ca7a1">
+      <use xlink:href="#minaret" transform="translate(111 145) scale(.9)"/>
+      <use xlink:href="#minaret" transform="translate(127 145) scale(1.23)"/>
+      <use xlink:href="#minaret" transform="translate(190 145) scale(1.23)"/>
+      <use xlink:href="#minaret" transform="translate(206 145) scale(.9)"/>
+      <path d="M117 148v-17a13 13 0 0 1 13-13h57a13 13 0 0 1 13 13v17z"/>
+      <path d="M129 134v-12a30 30 0 0 1 59 0v12z"/>
+      <path d="M139 109c0-13 9-22 19.5-24q19.5 5 19.5 24z" fill="#288e8c"/>
+      <path d="M158.5 85v-8" stroke="#288e8c" stroke-width="1.5"/>
+      <circle cx="158.5" cy="82" r="2" fill="#288e8c"/>
+      <path d="M136 108h45v36h-45z"/>
+      <path stroke="#ffe5a2" stroke-width="4.5" stroke-dasharray="2.6 5" d="M142 114h34"/>
+      <path fill="#348f8e" d="M128 144v-11a12 12 0 0 1 24 0v11zm37 0v-11a12 12 0 0 1 24 0v11z"/>
+      <path d="M145 129q0-13 14-16 13 3 13 16z" fill="#308a8a"/>
+      <path d="M145 129h27v15h-27z"/>
+      <path d="M150 136h18" stroke="#f4e4ac" stroke-dasharray="3 4.5" stroke-width="5"/>
+    </g>
+    <path fill="#399792" d="M0 158v-18h24v-4l6-4 7 4v6h7v-11l8-4 8 4v7h8v-5l6-3 6 3v9h18v-6h9v4h17v-4h10v6h45v-5h12v4h16v-5l8-5 7 5v6h15v-4h9v7h64v-4h45v3h14v-8l8-4 8 4v3h14v-8h14v4h8v-13h16v5h17v-9h9v6h10v-11h15v3h9v-7h12v8h10v-12h11v7h10v-12h20v59z"/>
+    <g fill="#288684">
+      <use xlink:href="#cypress" transform="translate(96 150) scale(.8)"/>
+      <use xlink:href="#cypress" transform="translate(104 149) scale(.5)"/>
+      <use xlink:href="#cypress" transform="translate(227 150) scale(.73)"/>
+      <use xlink:href="#cypress" transform="translate(234 150) scale(.49)"/>
+    </g>
+
+    <!-- Suspension bridge -->
+    <g stroke="#317e83">
+      <path d="M212 137q31-15 64-82 110 82 198-24 44 57 92 60" stroke-width="2.8"/>
+      <path d="M230 124.1V136.5M242 110.9V134.6M254 94.2V132.7M266 74.2V130.8M288 63.4V127.3M301 71.4V125.2M314 78.0V123.2M327 83.3V121.1M340 87.3V119.0M353 89.8V117.0M366 90.8V114.9M379 90.2V112.8M392 88.0V110.7M405 84.0V108.7M418 78.3V106.6M431 70.7V104.5M444 61.2V102.5M457 49.5V100.4M489 48.7V95.3M503 62.3V93.1M517 73.2V90.8M531 81.4V88.6M545 87.0V86.4" opacity=".74"/>
+      <path d="M276 154V52m7 102V52m184 102V28m10 123V28" stroke-width="4.5"/>
+      <path d="M276 60h9m-9 14h9m180-37h14m-14 19h14" stroke-width="4"/>
+      <path d="M269 155h21m168-6h28" stroke-width="8"/>
+    </g>
+    <path d="M202 141L560 84v8l-358 53z" fill="#226974"/>
+    <path d="M202 140l358-57" stroke="#f9fff5" stroke-width="1.6"/>
+    <path d="M477 30V3" stroke="#286678" stroke-width="2"/>
+    <path d="M478 5q9-4 19 0 8 3 17 0v20q-8 3-17 0-10-4-19 0z" fill="#ed5253"/>
+    <path d="M494 10a5 5 0 1 0 0 8 6 6 0 1 1 0-8zM497 12l1 2 2.5.5-2 1.4.4 2.5-2-1.5-2.3 1.2.8-2.4-1.7-1.7 2.4-.1z" fill="#fff"/>
+
+    <!-- Water and ferry -->
+    <path fill="url(#sea)" d="M0 155h560v80H0z"/>
+    <path stroke="#ecfff2" stroke-linecap="round" stroke-width="2.6" d="M24 168h56m10 0h24m-41 15h43m9 7h70m7-26h46m-11 18h-25m212-21h67m7 5h39m-2 11h-78m-367 16h12"/>
+    <path stroke="#58b5b0" stroke-linecap="round" stroke-width="2.8" d="M122 161h43m-58 16h28m26 6h61m-156 7h14m342-23h42m-28 6h6"/>
+    <path d="M139 170h60l-8 7h-46z" fill="#266676"/>
+    <path d="M149 170v-6h8v-5h21v5h7l4 6z" fill="#fff"/>
+    <path d="M164 159v-6h6v6" fill="#f2675a"/>
+    <path d="M154 167h30m-24-5h16" stroke="#3c8891" stroke-width="2" stroke-dasharray="3 2"/>
+
+    <!-- Quay -->
+    <path fill="#236c71" d="M0 218q166-25 232-25h328v42H0z"/>
+    <path d="M0 224q166-22 232-22h328v33H0z" fill="#418d91"/>
+    <path d="M0 221q166-24 232-24h328v5H232q-66 0-232 22z" fill="#e7f6df"/>
+    <path d="M86 221h108m19 0h46m175 0h91m15 0h20" stroke="#95d5c8" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#196f70">
+      <use xlink:href="#cypress" transform="translate(551 196) scale(2.25)"/>
+      <use xlink:href="#cypress" transform="translate(532 196) scale(1.75)"/>
+      <use xlink:href="#cypress" transform="translate(516 195) scale(1.2)"/>
+      <use xlink:href="#cypress" transform="translate(485 195) scale(1.35)"/>
+      <use xlink:href="#cypress" transform="translate(497 195) scale(1.1)"/>
+    </g>
+    <path d="M437 197q3-14 15-9 1-16 15-12 3-14 18-6l12 6q6-9 14-3 7-15 19-9 10-8 17 0l13-7v40z" fill="#278986"/>
+    <path d="M453 197q7-13 18-9 6-11 17-4 11-12 26-3 6-8 19-6 6-13 27-3v25z" fill="#409f8b"/>
+  </g>
+
+  <!-- Ambulance -->
+  <ellipse cx="338" cy="208" rx="109" ry="6.5" fill="#165a68" opacity=".53"/>
+  <path d="M236 180h182v20H236z" fill="#1c5566"/>
+  <g stroke="#20657a" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M237 193v-23q0-6 7-8l13-4 20-29q4-5 12-5h23v-5q0-6 7-6h99q6 0 6 6v74h-21a19 19 0 0 0-38 0h-71a19 19 0 0 0-38 0z" fill="#fff"/>
+    <path d="M288 123v-4q0-4 4-4h15q4 0 4 4v4z" fill="#ed5c57"/>
+    <path d="M312 124v67" stroke="#b9dadd"/>
+    <path d="M264 157l17-24q1-2 5-2h15q3 0 3 3v22q0 2-2 2h-38z" fill="url(#glass)"/>
+  </g>
+  <path d="M266 157l17-24h6l-16 24zm12 0l16-24h3l-16 24z" fill="#90d7d0" opacity=".42"/>
+  <path d="M256 193a19 19 0 0 1 38 0zm109 0a19 19 0 0 1 38 0z" fill="#1c5566"/>
+  <path d="M237 170h187v8h-29a19 19 0 0 0-22 0h-87a19 19 0 0 0-22 0h-27z" fill="#f15a54"/>
+  <path d="M242 182h17l-3 11h-14zm49 0h77l-3 11h-71zm110 0h23v11h-21z" fill="#099792"/>
+  <rect x="233" y="186" width="21" height="11" rx="3" fill="#285669"/>
+  <rect x="405" y="188" width="22" height="9" rx="2" fill="#285669"/>
+  <path d="M239 168q0-2 3-2h9l-3 9h-9z" fill="#ffd062"/>
+  <rect x="418" y="161" width="6" height="22" rx="2" fill="#dd4448"/>
+  <path d="M418 174h6v5h-6z" fill="#ffb764"/>
+  <path d="M298 164h6m-40-12v8h6" stroke="#285669" stroke-width="3.4" stroke-linecap="round"/>
+  <rect x="260" y="145" width="7" height="12" rx="2.5" fill="#285669"/>
+  <path d="M326 120h11m64 0h11" stroke="#ed5c57" stroke-width="4" stroke-linecap="round"/>
+  <path d="M363 126h11v12h12v11h-12v12h-11v-12h-12v-11h12z" fill="#f15a54"/>
+  <use xlink:href="#wheel" x="275" y="193"/>
+  <use xlink:href="#wheel" x="384" y="193"/>
+</svg>

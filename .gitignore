@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+web/jobs.json
+web/.jobs-*
+.DS_Store

@@ -29,6 +29,24 @@ class OrganicJobTests(unittest.TestCase):
         job = jobs.organic_job(result(snippet="Özel hastanemize pratisyen hekim aranıyor."))
         self.assertEqual(job["location"], "Türkiye")
 
+    def test_title_location_beats_snippet_and_tracking_does_not_change_id(self):
+        link = "https://tr.linkedin.com/jobs/view/ambulans-hekimi-1234"
+        row = result(title="Ambulans Hekimi (Ankara)", link=link)
+        job = jobs.organic_job(row)
+        self.assertEqual(job["role"], "ambulance")
+        self.assertEqual(job["location"], "Ankara")
+        row["link"] += "?utm_source=test"
+        self.assertEqual(jobs.organic_job(row)["id"], job["id"])
+
+    def test_indeed_job_key_required_and_distinguishes_postings(self):
+        link = "https://tr.indeed.com/viewjob"
+        row = result(title="Acil Servis Hekimi", link=link)
+        self.assertIsNone(jobs.organic_job(row))
+        first = jobs.organic_job(dict(row, link=link + "?jk=abcd1234"))
+        second = jobs.organic_job(dict(row, link=link + "?jk=abcd5678"))
+        self.assertEqual(first["role"], "emergency")
+        self.assertNotEqual(first["id"], second["id"])
+
     def test_rejects_listing_pages_and_untrusted_links(self):
         for link in (
             "https://www.kariyer.net/is-ilanlari/pratisyen+hekim",

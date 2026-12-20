@@ -86,7 +86,16 @@ class SearchTests(unittest.TestCase):
         self.assertEqual((url.scheme, url.hostname), ("https", "serpapi.com"))
         self.assertEqual(params["engine"], ["google_jobs"])
         self.assertEqual(params["gl"], ["tr"])
-        self.assertEqual(params["q"], ["Ambulans Hekimi"])
+        self.assertEqual(params["q"], ["Ambulans Hekimi Türkiye"])
+        self.assertNotIn("location", params)
+
+    @patch("jobs.urlopen")
+    def test_bad_request_shows_only_safe_category(self, request):
+        request.side_effect = HTTPError("https://example.org", 400, "bad request", {},
+                                        io.BytesIO(b'{"error":"Unsupported location test-key"}'))
+        with self.assertRaises(jobs.FeedError) as error:
+            jobs.search("Acil", "test-key")
+        self.assertEqual(str(error.exception), "SerpApi HTTP 400 (location)")
 
     @patch("jobs.urlopen")
     def test_no_credentials_no_request(self, request):

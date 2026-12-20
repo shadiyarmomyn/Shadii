@@ -5,6 +5,7 @@ import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import urlopen
 
@@ -73,14 +74,29 @@ class FeedError(Exception):
 
 
 def search(query, key):
-    params = urlencode(dict(engine="google_jobs", q=query, location="Turkey", gl="tr",
+    # Use Google's country code and a country-qualified query. SerpApi location
+    # names are canonical location IDs and can change with provider updates.
+    params = urlencode(dict(engine="google_jobs", q=f"{query} Türkiye", gl="tr",
                             hl="tr", api_key=key))
     try:
         with urlopen("https://serpapi.com/search.json?" + params, timeout=25) as response:
             data = json.load(response)
-    except (OSError, ValueError) as exc:
-        status = getattr(exc, "code", None)
-        raise FeedError(f"SerpApi HTTP {status}" if status else "SerpApi connection or JSON error") from None
+    except HTTPError as exc:
+        reason = ""
+        if exc.code == 400:
+            try:
+                message = json.loads(exc.read(16384)).get("error", "").lower()
+            except (AttributeError, OSError, ValueError):
+                message = ""
+            # Map provider messages to fixed labels to avoid logging request data.
+            for term in ("api key", "api_key", "location", "country", "language",
+                         "unsupported", "not supported", "missing", "engine", "query"):
+                if term in message:
+                    reason = f" ({term})"
+                    break
+        raise FeedError(f"SerpApi HTTP {exc.code}{reason}") from None
+    except (OSError, ValueError):
+        raise FeedError("SerpApi connection or JSON error") from None
 
     if not isinstance(data, dict):
         raise FeedError("Invalid SerpApi response")

@@ -1,4 +1,5 @@
 """Prepare the Pages artifact. Never replace a working feed on a scheduled failure."""
+from collections import Counter
 import json
 import os
 
@@ -18,7 +19,10 @@ def build(key, *, allow_manual=False):
         CACHE.write_text(json.dumps({"state": "manual", "jobs": [], "updatedAt": None}),
                          encoding="utf-8")
     else:
-        print(f"::notice::Google Jobs: {len(data['jobs'])} vacancies after filtering")
+        counts = Counter(job["role"] for job in data["jobs"])
+        print(f"::notice::Google Search: {len(data['jobs'])} vacancies after filtering "
+              f"(general: {counts['general']}, ambulance: {counts['ambulance']}, "
+              f"emergency: {counts['emergency']})")
     return 0
 
 

@@ -25,7 +25,7 @@ class PagesTests(unittest.TestCase):
         self.assertNotIn("example-key", log.getvalue())
 
     @patch("sys.stdout", new_callable=io.StringIO)
-    @patch("publish.refresh", return_value={"jobs": [{}]})
+    @patch("publish.refresh", return_value={"jobs": [{"role": "general"}]})
     def test_success_reports_count(self, refresh, log):
         self.assertEqual(publish.build("example-key", allow_manual=True), 0)
-        self.assertIn("::notice::Google Jobs: 1", log.getvalue())
+        self.assertIn("::notice::Google Search: 1", log.getvalue())

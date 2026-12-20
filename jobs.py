@@ -6,12 +6,21 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import urlopen
 
 WEB = Path(__file__).resolve().parent / "web"
 ISTANBUL = timezone(timedelta(hours=3), "Europe/Istanbul")
 QUERIES = ("Pratisyen Hekim", "Ambulans Hekimi", "Acil Servis Hekimi")
+JOB_PATHS = {
+    "kariyer.net": "/is-ilani/",
+    "eleman.net": "/is-ilani/",
+    "yenibiris.com": "/is-ilani/",
+    "tr.linkedin.com": "/jobs/view/",
+    "tr.indeed.com": "/viewjob",
+}
+SITES = " OR ".join(f"site:{domain}{path}" for domain, path in JOB_PATHS.items())
+
 
 
 def normalize(text):
@@ -23,7 +32,7 @@ def normalize(text):
 # Keep one JSON array for the filter and offline (file://) browser use.
 province_script = (WEB / "provinces.js").read_text(encoding="utf-8").strip()
 PROVINCES = json.loads(province_script.removeprefix("const provinces = ").removesuffix(";"))
-TURKISH_PLACES = {normalize(p) for p in PROVINCES} | {"turkiye", "turkey"}
+PROVINCE_NAMES = {normalize(p): p for p in PROVINCES}
 
 
 def classify(title):
@@ -52,21 +61,32 @@ def safe_url(value):
         return False
 
 
-def extract(row):
-    title, company, location = (str(row.get(field) or "").strip()
-                                for field in ("title", "company_name", "location"))
+def organic_job(row):
+    """Only link to individual listings on Turkish job boards."""
+    title = str(row.get("title") or "").strip()
     role = classify(title)
-    if not role or not TURKISH_PLACES.intersection(normalize(location).split()):
+    url = row.get("link")
+    if not role or not safe_url(url):
         return None
-    links = [item.get("link") for item in row.get("apply_options") or [] if isinstance(item, dict)]
-    url = next((link for link in [*links, row.get("share_link")] if safe_url(link)), None)
-    if not url:
+    parsed = urlsplit(url)
+    source = parsed.hostname.removeprefix("www.")
+    prefix = JOB_PATHS.get(source)
+    if not prefix or not parsed.path.startswith(prefix) or parsed.netloc != parsed.hostname:
         return None
-    # Provider IDs can differ for the same job returned by multiple queries.
-    identity = [normalize(title), normalize(company) if company else url, normalize(location)]
-    job_id = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:20]
-    return dict(id=job_id, role=role, title=title, company=company, location=location,
-                source=urlsplit(url).hostname.removeprefix("www."), url=url)
+    if source == "tr.indeed.com":
+        if parsed.path != prefix or not re.search(r"(?:^|&)jk=[a-zA-Z0-9]+", parsed.query):
+            return None
+    elif not parsed.path[len(prefix):].strip("/"):
+        return None
+
+    # Prefer a province in the title over a mention in the preview.
+    words = normalize(f"{title} {unquote(parsed.path)} {row.get('snippet', '')}").split()
+    location = next((PROVINCE_NAMES[w] for w in words if w in PROVINCE_NAMES), "Türkiye")
+    identity = source + parsed.path.rstrip("/")
+    if source == "tr.indeed.com":
+        identity += "?" + parsed.query
+    job_id = hashlib.sha256(identity.encode()).hexdigest()[:20]
+    return dict(id=job_id, role=role, title=title, location=location, source=source, url=url)
 
 
 class FeedError(Exception):
@@ -74,10 +94,13 @@ class FeedError(Exception):
 
 
 def search(query, key):
-    # Use Google's country code and a country-qualified query. SerpApi location
-    # names are canonical location IDs and can change with provider updates.
-    params = urlencode(dict(engine="google_jobs", q=f"{query} Türkiye", gl="tr",
-                            hl="tr", api_key=key))
+    # The dedicated Google Jobs engine rejects country tr. Search Turkish
+    # listing URLs in Google's last-month index via the regular Search API.
+    terms = f'"{query}"'
+    if query == "Acil Servis Hekimi":
+        terms = f'({terms} OR "Acil Hekimi")'
+    params = urlencode(dict(engine="google", q=f"{terms} ({SITES})", gl="tr",
+                            hl="tr", tbs="qdr:m", api_key=key))
     try:
         with urlopen("https://serpapi.com/search.json?" + params, timeout=25) as response:
             data = json.load(response)
@@ -102,7 +125,7 @@ def search(query, key):
         raise FeedError("Invalid SerpApi response")
     if str(data.get("error", "")).startswith("Google hasn't returned any results"):
         return []
-    rows = data.get("jobs_results")
+    rows = data.get("organic_results")
     if data.get("error") or not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         raise FeedError("SerpApi rejected the query or returned unexpected data")
     return rows
@@ -114,7 +137,7 @@ def snapshot(key):
     jobs = {}
     for query in QUERIES:
         for row in search(query, key):
-            job = extract(row)
+            job = organic_job(row)
             if job:
                 jobs.setdefault(job["id"], job)
     return dict(state="ready", updatedAt=datetime.now(ISTANBUL).isoformat(timespec="seconds"),

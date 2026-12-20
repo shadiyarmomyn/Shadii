@@ -132,9 +132,9 @@ function syncStatus() {
   status.className = state;
   const last = stamp ? "Последнее обновление " + stampFormat.format(stamp) + " по Стамбулу. " : "";
   const notes = {
-    loading: "Загружаем вакансии из Google Jobs.",
-    manual: "Подключите Google Jobs, чтобы получать свежие вакансии каждый день в 08:00 по Стамбулу.",
-    ready: "Проверяем Google Jobs каждый день в 08:00.",
+    loading: "Ищем вакансии на турецких сайтах.",
+    manual: "Подключите SerpApi, чтобы получать свежие вакансии каждый день в 08:00 по Стамбулу.",
+    ready: "Ищем вакансии каждый день в 08:00.",
     error: "Не удалось получить свежие вакансии. Доступен поиск на сайтах.",
     stale: "Проверьте расписание обновлений.",
   };
@@ -183,7 +183,7 @@ function render() {
     const jobs = feed.jobs.filter(job => (!role || role === job.role) &&
       (!city || fold(job.location).split(/[^a-z]+/).includes(fold(city))));
     heading.textContent = "Вакансии" + (city ? " · " + city : "");
-    intro.textContent = jobs.length ? "Найдено в Google Jobs · " + jobs.length :
+    intro.textContent = jobs.length ? "Подборка из поиска Google · " + jobs.length :
       "Совпадений в последней подборке нет. Попробуйте поискать на сайтах ниже.";
     list.append(...jobs.map(card));
     byId("links").replaceChildren(...searches);

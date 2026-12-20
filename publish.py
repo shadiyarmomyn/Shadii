@@ -1,0 +1,27 @@
+"""Prepare the Pages artifact. Never replace a working feed on a scheduled failure."""
+import json
+import os
+
+from app import CACHE, refresh
+from jobs import FeedError
+
+
+def build(key, *, allow_manual=False):
+    try:
+        data = refresh(key)
+    except FeedError as error:
+        # FeedError contains only a local message or HTTP status, never the API response.
+        if not allow_manual:
+            print(f"::error::{error}")
+            return 1
+        print(f"::warning::{error}. Publishing direct search only.")
+        CACHE.write_text(json.dumps({"state": "manual", "jobs": [], "updatedAt": None}),
+                         encoding="utf-8")
+    else:
+        print(f"::notice::Google Jobs: {len(data['jobs'])} vacancies after filtering")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(build(os.getenv("SERPAPI_KEY", "").strip(),
+                           allow_manual=os.getenv("ALLOW_MANUAL") == "true"))

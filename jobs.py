@@ -3,7 +3,8 @@ import hashlib
 import json
 import re
 import unicodedata
-from datetime import datetime, timedelta, timezone
+from calendar import monthrange
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import unquote, urlencode, urlsplit
@@ -22,7 +23,6 @@ JOB_PATHS = {
 SITES = " OR ".join(f"site:{domain}{path}" for domain, path in JOB_PATHS.items())
 
 
-
 def normalize(text):
     text = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
     text = "".join(c for c in text if not unicodedata.combining(c))
@@ -33,6 +33,74 @@ def normalize(text):
 province_script = (WEB / "provinces.js").read_text(encoding="utf-8").strip()
 PROVINCES = json.loads(province_script.removeprefix("const provinces = ").removesuffix(";"))
 PROVINCE_NAMES = {normalize(p): p for p in PROVINCES}
+MONTHS = {
+    alias: number
+    for names in ("ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik",
+                  "january february march april may june july august september october november december")
+    for number, name in enumerate(names.split(), 1)
+    for alias in (name, name[:3])
+}
+MONTHS["sept"] = 9
+
+
+def absolute_date(value):
+    """Keep a clock time only when the source gives both a time and its offset."""
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*", value):
+        stamp = datetime.fromisoformat(value.replace(" UTC", "+00:00").replace("Z", "+00:00"))
+        return stamp.isoformat() if stamp.tzinfo else stamp.date().isoformat()
+    parts = normalize(value).split()
+    if len(parts) != 3:
+        return None
+    first, second, last = parts
+    if re.fullmatch(r"\d{4}", first):
+        return date(int(first), int(second), int(last)).isoformat()
+    if not re.fullmatch(r"\d{4}", last):
+        return None
+    if first in MONTHS:
+        first, second = second, first
+    month = MONTHS[second] if second in MONTHS else int(second)
+    return date(int(last), month, int(first)).isoformat()
+
+
+def relative_date(value, reference):
+    """Resolve search labels to approximate Istanbul dates, never invented times."""
+    words = normalize(value)
+    if words in ("bugun", "today", "just now", "az once"):
+        return reference.date()
+    if words in ("dun", "yesterday"):
+        return reference.date() - timedelta(days=1)
+    match = re.fullmatch(r"(\d{1,4}|a|an|one|bir) ([a-z]+) (?:once|ago)", words)
+    if not match:
+        return None
+    count, unit = match.groups()
+    n = int(count) if count.isdigit() else 1
+    durations = {"dakika": "minutes", "minute": "minutes", "saat": "hours", "hour": "hours",
+                 "gun": "days", "day": "days", "hafta": "weeks", "week": "weeks"}
+    unit = unit.removesuffix("s")
+    if unit in durations:
+        return (reference - timedelta(**{durations[unit]: n})).date()
+    if unit in ("ay", "month", "yil", "year"):
+        months = n * 12 if unit in ("yil", "year") else n
+        year, index = divmod(reference.year * 12 + reference.month - 1 - months, 12)
+        return date(year, index + 1, min(reference.day, monthrange(year, index + 1)[1]))
+    return None
+
+
+def publication(row):
+    for field in ("datePosted", "date_posted", "date"):
+        value = row.get(field)
+        if not isinstance(value, str) or not value.strip():
+            continue
+        try:
+            exact = absolute_date(value.strip())
+            if exact:
+                return dict(publishedAt=exact, dateKind="search" if field == "date" else "posted")
+            estimate = relative_date(value, row.get("_retrieved_at") or datetime.now(ISTANBUL))
+            if estimate:
+                return dict(publishedAt=estimate.isoformat(), dateKind="approx")
+        except (ValueError, OverflowError):
+            continue
+    return {}
 
 
 def classify(title):
@@ -86,7 +154,8 @@ def organic_job(row):
     if source == "tr.indeed.com":
         identity += "?" + parsed.query
     job_id = hashlib.sha256(identity.encode()).hexdigest()[:20]
-    return dict(id=job_id, role=role, title=title, location=location, source=source, url=url)
+    return dict(id=job_id, role=role, title=title, location=location, source=source, url=url,
+                **publication(row))
 
 
 class FeedError(Exception):
@@ -128,6 +197,19 @@ def search(query, key):
     rows = data.get("organic_results")
     if data.get("error") or not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         raise FeedError("SerpApi rejected the query or returned unexpected data")
+    # Cached results may be older than this request, particularly near midnight.
+    reference = datetime.now(ISTANBUL)
+    metadata = data.get("search_metadata")
+    if isinstance(metadata, dict) and isinstance(metadata.get("created_at"), str):
+        try:
+            stamp = datetime.fromisoformat(metadata["created_at"].replace(" UTC", "+00:00").replace("Z", "+00:00"))
+            if stamp.tzinfo:
+                reference = stamp.astimezone(ISTANBUL)
+        except (ValueError, OverflowError):
+            pass
+    for row in rows:
+        if any(field in row for field in ("datePosted", "date_posted", "date")):
+            row["_retrieved_at"] = reference
     return rows
 
 

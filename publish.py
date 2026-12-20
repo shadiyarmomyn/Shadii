@@ -23,6 +23,9 @@ def build(key, *, allow_manual=False):
         print(f"::notice::Google Search: {len(data['jobs'])} vacancies after filtering "
               f"(general: {counts['general']}, ambulance: {counts['ambulance']}, "
               f"emergency: {counts['emergency']})")
+        dates = Counter(job.get("dateKind", "unknown") for job in data["jobs"])
+        print(f"::notice::Listing dates: {dates['posted']} posted, {dates['search']} search, "
+              f"{dates['approx']} approximate, {dates['unknown']} unknown")
     return 0
 
 

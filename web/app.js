@@ -18,15 +18,38 @@ function updateClock() {
 updateClock();
 setInterval(updateClock, 15000);
 
-const storageKey = "hekimbul.saved.v1";
-let saved = [];
-try {
-  const stored = JSON.parse(localStorage.getItem(storageKey));
-  if (Array.isArray(stored)) saved = stored.filter(item => item && Object.hasOwn(roles, item.role));
-} catch { /* Private browsing may disable storage. */ }
+const savedKey = "hekimbul.saved.v1";
+const historyKey = "hekimbul.history.v1";
+
+function readItems(key) {
+  try {
+    const items = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(items)) {
+      return items.filter(item => item && item.id && Object.hasOwn(roles, item.role));
+    }
+  } catch { /* Private browsing may disable storage. */ }
+  return [];
+}
+
+function storeItems(key, items) {
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
+  } catch {
+    byId("storage-error").hidden = false;
+  }
+}
+
+let saved = readItems(savedKey);
+let viewed = readItems(historyKey);
 let feed = {state: "loading", jobs: []};
-let savedView = false;
+let view = "home";
 let city = "", role = "";
+
+window.addEventListener("storage", event => {
+  if (event.key === null || event.key === savedKey) saved = readItems(savedKey);
+  if (event.key === null || event.key === historyKey) viewed = readItems(historyKey);
+  render();
+});
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -77,12 +100,8 @@ function bookmark(item) {
   button.append(icon("bookmark"));
   button.onclick = () => {
     saved = marked ? saved.filter(entry => entry.id !== item.id) : [item, ...saved];
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(saved));
-    } catch {
-      byId("storage-error").hidden = false;
-    }
-    if (savedView) {
+    storeItems(savedKey, saved);
+    if (view === "favorites") {
       render();
     } else {
       const replacement = bookmark(item);
@@ -92,6 +111,51 @@ function bookmark(item) {
     }
   };
   return button;
+}
+
+const dayFormat = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric",
+});
+
+function publication(item) {
+  const line = node("p", "published");
+  const stamp = new Date(item.publishedAt);
+  line.append(icon("calendar"));
+  if (!item.publishedAt || Number.isNaN(stamp.getTime())) {
+    line.append("Дата публикации не указана");
+    return line;
+  }
+  const dayOnly = item.publishedAt.length === 10;
+  const label = item.dateKind === "posted" ? "Опубликовано" :
+    item.dateKind === "approx" ? "Примерная дата по Google" : "Дата по Google";
+  const date = dayFormat.format(stamp) + (dayOnly ? "" : " в " + clockFormat.format(stamp) + " (Стамбул)");
+  const time = node("time", "", label + " · " + date);
+  time.dateTime = item.publishedAt;
+  line.append(time);
+  return line;
+}
+
+function jobLink(item) {
+  const link = external("Открыть вакансию", item.url, "job");
+  function markViewed() {
+    link.classList.add("viewed");
+    link.replaceChildren(icon("check"), "Уже просмотрено", icon("out"));
+    link.title = "Открыть повторно";
+  }
+  if (viewed.some(job => job.id === item.id)) markViewed();
+  function recordVisit() {
+    if (!link.href) return;
+    viewed = [{...item, viewedAt: new Date().toISOString()}, ...viewed.filter(job => job.id !== item.id)];
+    storeItems(historyKey, viewed);
+    markViewed();
+    // Let the browser open the original link before reordering the history.
+    if (view === "history") setTimeout(render, 0);
+  }
+  link.addEventListener("click", recordVisit);
+  link.addEventListener("auxclick", event => {
+    if (event.button === 1) recordVisit();
+  });
+  return link;
 }
 
 function card(item) {
@@ -107,8 +171,13 @@ function card(item) {
     copy.append(heading, node("p", "", description + (item.city ? " · " + item.city : "")));
     links.append(...searchLinks(title, item.city));
   } else {
-    copy.append(heading, node("p", "", [item.company, item.location].filter(Boolean).join(" · ")));
-    links.append(external("Открыть вакансию", item.url, "job"), node("span", "source", item.source));
+    copy.append(heading, publication(item), node("p", "", [item.company, item.location].filter(Boolean).join(" · ")));
+    if (view === "history") {
+      const when = node("p", "viewed-at");
+      when.append(icon("recent"), "Просмотрено · " + stampFormat.format(new Date(item.viewedAt)));
+      copy.append(when);
+    }
+    links.append(jobLink(item), node("span", "source", item.source));
   }
   box.append(badge, copy, bookmark(item), links);
   return box;
@@ -150,11 +219,16 @@ function fold(value) {
 function render() {
   syncStatus();
   updateCount();
-  byId("favorites").setAttribute("aria-pressed", savedView);
-  byId("home").setAttribute("aria-pressed", !savedView);
-  byId("search-section").hidden = savedView;
-  byId("quick").hidden = savedView;
-  byId("reset").hidden = savedView || !(role || city);
+  for (const tab of document.querySelectorAll("nav button")) {
+    tab.setAttribute("aria-pressed", tab.id === view);
+  }
+  byId("search-section").hidden = view !== "home";
+  byId("quick").hidden = view !== "home";
+  byId("sites-section").hidden = view !== "sites";
+  byId("content").hidden = view === "sites";
+  byId("clear-history").hidden = view !== "history" || !viewed.length;
+  byId("reset").hidden = view !== "home" || !(role || city);
+  if (view === "sites") return;
   for (const button of byId("cities").children) {
     button.setAttribute("aria-pressed", button.textContent === city);
   }
@@ -163,17 +237,25 @@ function render() {
   const heading = byId("heading");
   list.replaceChildren();
   byId("more").hidden = true;
-  if (savedView) {
-    heading.textContent = "Сохранённые";
-    intro.textContent = "Ваши поиски и вакансии хранятся в этом браузере.";
-    if (!saved.length) {
-      const empty = node("div", "empty", "Нажмите на закладку рядом с поиском или вакансией, чтобы вернуться к ним позже.");
+  if (view === "favorites" || view === "history") {
+    const historyView = view === "history";
+    const items = historyView ? viewed : saved;
+    heading.textContent = historyView ? "История просмотров" : "Сохранённые";
+    intro.textContent = historyView ?
+      "Сначала недавно открытые вакансии. Время по Стамбулу. История хранится в этом браузере." :
+      "Ваши поиски и вакансии хранятся в этом браузере.";
+    if (!items.length) {
+      const empty = node("div", "empty", historyView ?
+        "Здесь появятся вакансии, которые вы откроете в HekimBul." :
+        "Нажмите на закладку рядом с поиском или вакансией, чтобы вернуться к ним позже.");
       const back = node("button", "text-button", "Перейти к поиску");
-      back.onclick = () => showSaved(false);
+      back.onclick = () => showView("home");
       empty.append(back);
       list.append(empty);
     } else {
-      list.append(...saved.map(card));
+      // Retain the snapshot after a job leaves the feed, enriching older bookmarks with dates.
+      const current = new Map(feed.jobs.map(job => [job.id, job]));
+      list.append(...items.map(item => card({...item, ...current.get(item.id)})));
     }
     return;
   }
@@ -195,8 +277,8 @@ function render() {
   }
 }
 
-function showSaved(value) {
-  savedView = value;
+function showView(value) {
+  view = value;
   render();
   window.scrollTo(0, 0);
 }
@@ -208,8 +290,15 @@ function applyFilters(scroll) {
   if (scroll) byId("results").scrollIntoView({block: "start"});
 }
 
-byId("home").onclick = () => showSaved(false);
-byId("favorites").onclick = () => showSaved(true);
+for (const tab of document.querySelectorAll("nav button")) {
+  tab.onclick = () => showView(tab.id);
+}
+byId("clear-history").onclick = () => {
+  if (!window.confirm("Очистить историю просмотров в этом браузере? Закладки останутся.")) return;
+  viewed = [];
+  storeItems(historyKey, viewed);
+  render();
+};
 byId("filters").onsubmit = event => {
   event.preventDefault();
   applyFilters(true);

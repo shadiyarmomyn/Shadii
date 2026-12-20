@@ -13,6 +13,9 @@
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="recent" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
     <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
     <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5.8-8 12-8 12s-8-6.2-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
     <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.6L5 21Z"/></symbol>
@@ -29,8 +32,10 @@
     <div class="wrap top">
       <a class="brand" href="./"><img src="icon.svg" alt="" width="37" height="37">Hekim<span>Bul</span></a>
       <nav aria-label="Разделы">
-        <button id="home" aria-pressed="true">Поиск вакансий</button>
+        <button id="home" aria-pressed="true"><svg class="icon"><use href="#search"/></svg><span>Поиск<span class="long"> вакансий</span></span></button>
         <button id="favorites" aria-pressed="false"><svg class="icon"><use href="#bookmark"/></svg>Сохранённые <span id="count" hidden></span></button>
+        <button id="history" aria-pressed="false"><svg class="icon"><use href="#recent"/></svg>История</button>
+        <button id="sites" aria-pressed="false"><svg class="icon"><use href="#globe"/></svg>Сайты</button>
       </nav>
       <div class="time">
         <svg viewBox="0 0 30 20" width="24" aria-hidden="true"><rect width="30" height="20" rx="3" fill="#e52037"/><circle fill="white" cx="11" cy="10" r="6"/><circle fill="#e52037" cx="12.8" cy="10" r="4.8"/><path fill="white" d="m15 10 5.6-1.8-3.5 4.7V7.1l3.5 4.7z"/></svg>
@@ -61,11 +66,11 @@
         <button class="primary"><svg class="icon"><use href="#search"/></svg>Найти вакансии</button>
       </form>
     </section>
-    <div class="columns">
+    <div class="columns" id="content">
       <div id="results">
-        <div class="heading"><h2 id="heading">Поиск на сайтах</h2><button id="reset" hidden>Сбросить фильтры</button></div>
+        <div class="heading"><h2 id="heading">Поиск на сайтах</h2><button id="reset" hidden>Сбросить фильтры</button><button id="clear-history" hidden>Очистить историю</button></div>
         <p id="intro"></p>
-        <p id="storage-error" role="alert" hidden>Браузер запретил сохранение. Закладки доступны до перезагрузки страницы.</p>
+        <p id="storage-error" role="alert" hidden>Не удалось сохранить изменения в браузере. Они будут доступны до перезагрузки страницы.</p>
         <div id="list" aria-live="polite"></div>
         <div id="more" hidden>
           <h2>Поиск на сайтах</h2>
@@ -85,6 +90,57 @@
         </section>
       </aside>
     </div>
+    <section id="sites-section" aria-labelledby="sites-heading" hidden>
+      <h2 id="sites-heading">Сайты для поиска работы</h2>
+      <p>Площадки откроются в новой вкладке. Для поиска используйте турецкое название должности.</p>
+      <div class="directory">
+        <a href="https://www.kariyer.net/" target="_blank" rel="noopener noreferrer">
+          <span class="mark purple" aria-hidden="true">K</span>
+          <span><strong lang="tr">Kariyer.net</strong>Вакансии клиник и больниц по всей Турции</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://isinolsun.com/" target="_blank" rel="noopener noreferrer">
+          <span class="mark coral" aria-hidden="true">İO</span>
+          <span><strong lang="tr">İşin Olsun</strong>Поиск работы по городу и району</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.tipilanlari.com/" target="_blank" rel="noopener noreferrer">
+          <span class="mark green" aria-hidden="true">T+</span>
+          <span><strong lang="tr">Tıp İlanları</strong>Объявления для врачей и медперсонала</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.linkedin.com/jobs/" target="_blank" rel="noopener noreferrer">
+          <span class="mark blue" aria-hidden="true">in</span>
+          <span><strong lang="tr">LinkedIn Jobs</strong>Вакансии и страницы работодателей</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.eleman.net/" target="_blank" rel="noopener noreferrer">
+          <span class="mark green" aria-hidden="true">E</span>
+          <span><strong lang="tr">Eleman.net</strong>Объявления о работе по специальностям</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://tr.indeed.com/" target="_blank" rel="noopener noreferrer">
+          <span class="mark blue" aria-hidden="true">i</span>
+          <span><strong lang="tr">Indeed</strong>Поиск по должности, компании и городу</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.iskur.gov.tr/" target="_blank" rel="noopener noreferrer">
+          <span class="mark blue" aria-hidden="true">İŞ</span>
+          <span><strong lang="tr">İŞKUR</strong>Государственная служба занятости Турции</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.yenibiris.com/" target="_blank" rel="noopener noreferrer">
+          <span class="mark coral" aria-hidden="true">Y</span>
+          <span><strong lang="tr">Yenibiriş</strong>Предложения от турецких работодателей</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.secretcv.com/" target="_blank" rel="noopener noreferrer">
+          <span class="mark purple" aria-hidden="true">S</span>
+          <span><strong lang="tr">Secretcv</strong>Поиск вакансий и размещение резюме</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+      </div>
+    </section>
     <noscript>Для поиска вакансий включите JavaScript.</noscript>
   </main>
   <footer class="wrap">HekimBul · Условия работы и требования к диплому уточняйте у работодателя.</footer>

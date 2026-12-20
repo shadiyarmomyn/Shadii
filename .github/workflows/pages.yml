@@ -30,6 +30,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -v
+      - name: Check job board links
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 tests/check_directory.py
       - name: Update vacancies
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}

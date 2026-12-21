@@ -26,6 +26,10 @@ def build(key, *, allow_manual=False):
         dates = Counter(job.get("dateKind", "unknown") for job in data["jobs"])
         print(f"::notice::Listing dates: {dates['posted']} posted, {dates['search']} search, "
               f"{dates['approx']} approximate, {dates['unknown']} unknown")
+        totals = [f"{field}={sum(bool(job.get(field)) for job in data['jobs'])}"
+                  for field in ("detailsSource", "company", "district", "email", "phone", "hrUrl",
+                                "validThrough", "requirements", "excerpt")]
+        print("::notice::Available listing details: " + ", ".join(totals))
     return 0
 
 

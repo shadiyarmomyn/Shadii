@@ -19,7 +19,7 @@ ASSETS = {"index.html", "styles.css", "app.js", "istanbul.svg", "provinces.js", 
 
 
 def refresh(key):
-    data = snapshot(key)
+    data = snapshot(key, include_details=True)
     # Publish only when all three queries succeeded, even on a static host.
     out = tempfile.NamedTemporaryFile(dir=WEB, prefix=".jobs-", delete=False)
     tmp = Path(out.name)

@@ -10,6 +10,8 @@ from urllib.error import HTTPError
 from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import urlopen
 
+import postings
+
 WEB = Path(__file__).resolve().parent / "web"
 ISTANBUL = timezone(timedelta(hours=3), "Europe/Istanbul")
 QUERIES = ("Pratisyen Hekim", "Ambulans Hekimi", "Acil Servis Hekimi")
@@ -129,6 +131,114 @@ def safe_url(value):
         return False
 
 
+
+POSITIONS = {
+    "general": "Pratisyen Hekim",
+    "ambulance": "Ambulans Hekimi",
+    "emergency": "Acil Servis Hekimi",
+}
+ROLE_WORDS = re.compile(
+    r"\b(?:pratisyen|ambulans|acil(?: servis)?)\s+(?:hekim|doktor|tabip|tabib)\w*\b", re.I)
+EMPLOYER = re.compile(
+    r"\b(?:hastane\w*|klini[kğ]\w*|sağlık|hastanesi|tıp merkezi|medical|medikal|"
+    r"hospital|poliklinik\w*|ambulans|hizmetleri|OSGB|A\.?Ş\.?|Ltd|grubu|vakfı)\b", re.I)
+
+
+def employer_from_title(title):
+    # Keep only employer-like names in known board formats.
+    match = re.match(r"(.{2,100}?)\s+şirketi\s+.+?konumunda\s+", title, re.I)
+    if match:
+        return match[1].strip()
+    role = ROLE_WORDS.search(title)
+    if not role:
+        return ""
+    before = title[:role.start()].strip(" -|–·,")
+    after = re.split(r"\s+[-|–·]\s+", title[role.end():])
+    for part in [before, *after]:
+        part = part.strip(" -|–·,")
+        if not EMPLOYER.search(part) or len(part) > 105 or re.search(r"\.{2}|…|iş ilan|aranıyor", part, re.I):
+            continue
+        return part
+    return ""
+
+
+def parse_place(job, *fields):
+    parts = [v for v in fields if isinstance(v, str) and v]
+    if not parts:
+        return
+    words = normalize(" ".join(parts)).split()
+    city = next((PROVINCE_NAMES[w] for w in words if w in PROVINCE_NAMES), None)
+    if city:
+        job["location"] = city
+    city = job["location"]
+    if city == "Türkiye":
+        return
+    for value in parts:
+        # Only use explicit district/province pairs from the listing.
+        for match in re.finditer(r"\b([a-zçğıöşüâî-]+)\s*/\s*([a-zçğıöşüâî-]+)\b", value, re.I):
+            for a, b in (match.groups(), match.groups()[::-1]):
+                if (normalize(a) == normalize(city) and normalize(b) not in PROVINCE_NAMES
+                        and normalize(b) not in {"turkiye", "turkey", "tr"}):
+                    job["district"] = b
+                    return
+
+
+def set_deadline(job, value):
+    if isinstance(value, str):
+        try:
+            deadline = absolute_date(value.strip())
+            if deadline:
+                job["validThrough"] = deadline
+        except (ValueError, OverflowError):
+            pass
+
+
+def extract_description(job, data, description):
+    requirements = postings.requirements(data, description)
+    if requirements:
+        job["requirements"] = requirements
+    job.update(postings.contacts(data, description))
+    deadline = re.search(r"son başvuru (?:tarihi|günü)\s*[:\-]?\s*"
+                         r"(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{1,2} \w+ \d{4})", description, re.I)
+    if deadline:
+        set_deadline(job, deadline[1])
+    set_deadline(job, data.get("validThrough"))
+
+
+def apply_posting(job, data):
+    """Prefer verified schema fields over the Google search excerpt."""
+    position = postings.text(data.get("title"))
+    if classify(position) != job["role"]:
+        return
+    job["position"] = position
+    employer = next(iter(postings.values(data.get("hiringOrganization"))), None)
+    company = postings.text(employer.get("name") if isinstance(employer, dict) else employer)
+    if company:
+        job["company"] = company
+    for place in postings.values(data.get("jobLocation")):
+        if not isinstance(place, dict):
+            continue
+        address = place.get("address")
+        if isinstance(address, dict):
+            region = postings.text(address.get("addressRegion"))
+            locality = postings.text(address.get("addressLocality"))
+            if region or locality:
+                job.pop("district", None)
+                parse_place(job, region, locality)
+                for province, district in [(region, locality), (locality, region)]:
+                    if (normalize(province) in PROVINCE_NAMES and district
+                            and normalize(district) not in PROVINCE_NAMES
+                            and normalize(district) not in {"turkiye", "turkey", "tr"}):
+                        job["district"] = district
+                break
+        elif isinstance(address, str):
+            parse_place(job, address)
+            break
+    job.update(publication({"datePosted": data.get("datePosted")}))
+    extract_description(job, data, postings.text(data.get("description"), 6000))
+    job["detailsSource"] = "listing"
+
+
 def organic_job(row):
     """Only link to individual listings on Turkish job boards."""
     title = str(row.get("title") or "").strip()
@@ -147,15 +257,22 @@ def organic_job(row):
     elif not parsed.path[len(prefix):].strip("/"):
         return None
 
-    # Prefer a province in the title over a mention in the preview.
-    words = normalize(f"{title} {unquote(parsed.path)} {row.get('snippet', '')}").split()
-    location = next((PROVINCE_NAMES[w] for w in words if w in PROVINCE_NAMES), "Türkiye")
     identity = source + parsed.path.rstrip("/")
     if source == "tr.indeed.com":
         identity += "?" + parsed.query
     job_id = hashlib.sha256(identity.encode()).hexdigest()[:20]
-    return dict(id=job_id, role=role, title=title, location=location, source=source, url=url,
-                **publication(row))
+    match = ROLE_WORDS.search(title)
+    job = dict(id=job_id, role=role, title=title, location="Türkiye", source=source, url=url,
+               position=match[0] if match else POSITIONS[role], **publication(row))
+    snippet = postings.text(row.get("snippet"), 420)
+    parse_place(job, title, unquote(parsed.path).replace("/", " "), snippet)
+    company = postings.text(row.get("company_name")) or employer_from_title(title)
+    if company:
+        job["company"] = company
+    if snippet:
+        job["excerpt"] = snippet
+    extract_description(job, row, snippet)
+    return job
 
 
 class FeedError(Exception):
@@ -213,7 +330,7 @@ def search(query, key):
     return rows
 
 
-def snapshot(key):
+def snapshot(key, *, include_details=False):
     if not key:
         raise FeedError("Set SERPAPI_KEY to enable the automatic feed")
     jobs = {}
@@ -222,5 +339,14 @@ def snapshot(key):
             job = organic_job(row)
             if job:
                 jobs.setdefault(job["id"], job)
+    if include_details and jobs:
+        for job_id, data in postings.fetch_postings(jobs.values(), JOB_PATHS).items():
+            try:
+                enriched = jobs[job_id].copy()
+                apply_posting(enriched, data)
+                jobs[job_id] = enriched
+            except (ValueError, TypeError, RecursionError, OverflowError):
+                # A malformed optional posting should not break the whole feed.
+                continue
     return dict(state="ready", updatedAt=datetime.now(ISTANBUL).isoformat(timespec="seconds"),
                 jobs=list(jobs.values()))

@@ -138,8 +138,9 @@ class RefreshTests(unittest.TestCase):
         refresh.assert_called_once_with("test-key")
         self.assertEqual(server.feed, refresh.return_value)
 
+    @patch("postings.fetch_postings", return_value={})
     @patch("jobs.search")
-    def test_failed_second_query_preserves_previous_snapshot(self, search):
+    def test_failed_second_query_preserves_previous_snapshot(self, search, fetch_postings):
         with tempfile.TemporaryDirectory() as directory:
             cache = Path(directory) / "jobs.json"
             with patch.object(app, "WEB", Path(directory)), patch.object(app, "CACHE", cache):

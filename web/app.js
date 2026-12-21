@@ -43,7 +43,7 @@ let saved = readItems(savedKey);
 let viewed = readItems(historyKey);
 let feed = {state: "loading", jobs: []};
 let view = "home";
-let city = "", role = "";
+let city = "", role = "", keyword = "";
 
 window.addEventListener("storage", event => {
   if (event.key === null || event.key === savedKey) saved = readItems(savedKey);
@@ -114,25 +114,46 @@ function bookmark(item) {
 }
 
 const dayFormat = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric",
+  timeZone: "Europe/Istanbul", day: "numeric", month: "short", year: "numeric",
 });
+const boardNames = {
+  "kariyer.net": "Kariyer.net", "eleman.net": "Eleman.net", "yenibiris.com": "Yenibiriş",
+  "tr.indeed.com": "Indeed", "tr.linkedin.com": "LinkedIn",
+};
+const boardName = site => Object.hasOwn(boardNames, site) ? boardNames[site] : site;
+const cityName = item => item.location === "Türkiye" ? "" : item.location;
+const isViewed = item => viewed.some(job => job.id === item.id);
+
+function infoLine(type, symbol, label) {
+  const line = node("p", type);
+  line.append(icon(symbol), node("span", "", label));
+  return line;
+}
+
+function timeLabel(value, label) {
+  const stamp = new Date(value);
+  const day = dayFormat.format(stamp);
+  const clock = value.length === 10 ? "" : " в " + clockFormat.format(stamp) + " (Стамбул)";
+  const time = node("time", "", label + " " + day + clock);
+  time.dateTime = value;
+  return time;
+}
 
 function publication(item) {
-  const line = node("p", "published");
-  const stamp = new Date(item.publishedAt);
-  line.append(icon("calendar"));
-  if (!item.publishedAt || Number.isNaN(stamp.getTime())) {
-    line.append("Дата публикации не указана");
-    return line;
+  if (!item.publishedAt || !Number.isFinite(Date.parse(item.publishedAt))) {
+    return infoLine("published", "calendar", "Дата публикации не указана");
   }
-  const dayOnly = item.publishedAt.length === 10;
+  const line = node("p", "published");
   const label = item.dateKind === "posted" ? "Опубликовано" :
-    item.dateKind === "approx" ? "Примерная дата по Google" : "Дата по Google";
-  const date = dayFormat.format(stamp) + (dayOnly ? "" : " в " + clockFormat.format(stamp) + " (Стамбул)");
-  const time = node("time", "", label + " · " + date);
-  time.dateTime = item.publishedAt;
-  line.append(time);
+    item.dateKind === "approx" ? "По Google, примерно" : "По Google";
+  line.append(icon("calendar"), timeLabel(item.publishedAt, label));
+  if (item.dateKind !== "posted") line.title = "Дата из поиска может отличаться от даты публикации.";
   return line;
+}
+
+function deadlineTime(value) {
+  if (!value) return NaN;
+  return Date.parse(value.length === 10 ? value + "T23:59:59.999+03:00" : value);
 }
 
 function jobLink(item) {
@@ -142,14 +163,14 @@ function jobLink(item) {
     link.replaceChildren(icon("check"), "Уже просмотрено", icon("out"));
     link.title = "Открыть повторно";
   }
-  if (viewed.some(job => job.id === item.id)) markViewed();
+  if (isViewed(item)) markViewed();
   function recordVisit() {
     if (!link.href) return;
     viewed = [{...item, viewedAt: new Date().toISOString()}, ...viewed.filter(job => job.id !== item.id)];
     storeItems(historyKey, viewed);
     markViewed();
-    // Let the browser open the original link before reordering the history.
-    if (view === "history") setTimeout(render, 0);
+    // Let the browser follow the original link before reordering or filtering.
+    if (view === "history" || (view === "home" && byId("unseen").checked)) setTimeout(render, 0);
   }
   link.addEventListener("click", recordVisit);
   link.addEventListener("auxclick", event => {
@@ -158,28 +179,104 @@ function jobLink(item) {
   return link;
 }
 
+function contactLinks(item) {
+  const links = node("div", "contacts");
+  function contact(label, href, symbol) {
+    const link = node("a", "", label);
+    link.href = href;
+    link.prepend(icon(symbol));
+    links.append(link);
+  }
+  if (/^[\w.+-]+@[a-z\d.-]+\.[a-z]{2,24}$/i.test(item.email)) {
+    contact(item.email, "mailto:" + item.email, "mail");
+  }
+  if (/^\+90\d{10}$/.test(item.phone)) {
+    const label = item.phone.replace(/(\+90)(\d{3})(\d{3})(\d{2})(\d{2})/, "$1 $2 $3 $4 $5");
+    contact(label, "tel:" + item.phone, "phone");
+  }
+  if (item.hrUrl?.startsWith("https://")) links.append(external("Связаться с HR", item.hrUrl, "hr"));
+  return links;
+}
+
+function detailsPanel(item) {
+  const panel = node("div", "details-panel");
+  panel.id = "details-" + item.id;
+  panel.hidden = true;
+  if (item.requirements) {
+    const requirements = node("p", "requirements", item.requirements);
+    requirements.lang = "tr";
+    panel.append(node("h4", "", "Требования"), requirements);
+  }
+  if (item.excerpt && !item.excerpt.includes(item.requirements || "\n")) {
+    const excerpt = node("p", "excerpt", item.excerpt);
+    excerpt.lang = "tr";
+    panel.append(node("h4", "", "Фрагмент из поиска Google"), excerpt);
+  }
+  if (item.title && item.position && item.title !== item.position) {
+    panel.append(node("h4", "", "Заголовок в источнике"), node("p", "original", item.title));
+  }
+  panel.append(node("h4", "", "Контакты для отклика"));
+  const contacts = contactLinks(item);
+  if (contacts.childElementCount) {
+    panel.append(contacts);
+  } else {
+    panel.append(node("p", "", "Прямых контактов в доступных данных нет. Проверьте способ отклика в самой вакансии."));
+    if (item.company) {
+      const terms = [item.company, cityName(item), "insan kaynakları iletişim"].filter(Boolean);
+      const query = encodeURIComponent(terms.join(" "));
+      panel.append(external("Найти отдел кадров в Google", "https://www.google.com/search?q=" + query, "find-hr"));
+    }
+  }
+  return panel;
+}
+
 function card(item) {
   const [title, description] = roles[item.role];
   const box = node("article", "card");
   const badge = node("div", "badge " + item.role);
   badge.append(icon(item.role));
   const copy = node("div", "copy");
-  const heading = node("h3", "", item.title || title);
+  const heading = node("h3", "", item.position || item.title || title);
   heading.lang = "tr";
-  const links = node("div", "actions");
+  copy.append(heading);
+  box.append(badge, copy, bookmark(item));
+  const actions = node("div", "actions");
   if (item.kind === "search") {
-    copy.append(heading, node("p", "", description + (item.city ? " · " + item.city : "")));
-    links.append(...searchLinks(title, item.city));
-  } else {
-    copy.append(heading, publication(item), node("p", "", [item.company, item.location].filter(Boolean).join(" · ")));
-    if (view === "history") {
-      const when = node("p", "viewed-at");
-      when.append(icon("recent"), "Просмотрено · " + stampFormat.format(new Date(item.viewedAt)));
-      copy.append(when);
-    }
-    links.append(jobLink(item), node("span", "source", item.source));
+    copy.append(node("p", "", [description, item.city, item.keyword].filter(Boolean).join(" · ")));
+    actions.append(...searchLinks([title, item.keyword].filter(Boolean).join(" "), item.city));
+    box.append(actions);
+    return box;
   }
-  box.append(badge, copy, bookmark(item), links);
+
+  box.classList.add("listing");
+  copy.append(publication(item));
+  const facts = node("div", "facts");
+  if (item.company) facts.append(infoLine("company", "building", item.company));
+  const place = [cityName(item), item.district].filter(Boolean).join(" · ");
+  facts.append(infoLine("location", "pin", place || "Турция · город не указан"));
+  if (Number.isFinite(deadlineTime(item.validThrough))) {
+    const expired = deadlineTime(item.validThrough) < Date.now();
+    const deadline = node("p", expired ? "deadline expired" : "deadline");
+    deadline.append(icon("recent"), timeLabel(item.validThrough, expired ? "Срок истёк" : "Отклик до"));
+    facts.append(deadline);
+  }
+  if (view === "history" && Number.isFinite(Date.parse(item.viewedAt))) {
+    facts.append(infoLine("viewed-at", "recent", "Просмотрено " + stampFormat.format(new Date(item.viewedAt))));
+  }
+  const details = detailsPanel(item);
+  const more = node("button", "more-info", item.requirements ? "Требования и контакты" :
+    details.querySelector(".contacts") ? "Контакты" : "Подробнее");
+  more.append(icon("down"));
+  more.setAttribute("aria-expanded", "false");
+  more.setAttribute("aria-controls", details.id);
+  more.onclick = () => {
+    details.hidden = !details.hidden;
+    more.setAttribute("aria-expanded", !details.hidden);
+  };
+  const source = node("span", "source", boardName(item.source));
+  source.dataset.board = item.source;
+  actions.append(source, more, jobLink(item));
+  box.append(facts, actions, details);
   return box;
 }
 
@@ -216,21 +313,80 @@ function fold(value) {
   return value.toLowerCase().replaceAll("ı", "i").normalize("NFD").replace(/\p{M}/gu, "");
 }
 
+const collator = new Intl.Collator("tr", {sensitivity: "base", numeric: true});
+const ordering = {home: "newest", favorites: "recent", history: "recent"};
+
+// Keep unknown dates last, even when switching between ascending and descending.
+function compareDate(a, b, descending) {
+  const aKnown = Number.isFinite(a), bKnown = Number.isFinite(b);
+  if (!aKnown || !bKnown) return Number(bKnown) - Number(aKnown);
+  return descending ? b - a : a - b;
+}
+
+function compareJobs(a, b) {
+  const order = ordering[view];
+  if (order === "recent") return 0;
+  if (a.kind === "search" || b.kind === "search") return Number(a.kind === "search") - Number(b.kind === "search");
+  let diff = 0;
+  if (order === "site") diff = collator.compare(boardName(a.source), boardName(b.source));
+  if (order === "city") {
+    const left = cityName(a), right = cityName(b);
+    diff = left && right ? collator.compare(left, right) : Number(!!right) - Number(!!left);
+  }
+  if (order === "deadline") {
+    diff = compareDate(deadlineTime(a.validThrough), deadlineTime(b.validThrough), false);
+  }
+  return diff || compareDate(Date.parse(a.publishedAt), Date.parse(b.publishedAt), order !== "oldest");
+}
+
+function renderList(items) {
+  const sort = byId("sort");
+  const isHome = view === "home";
+  const recent = sort.querySelector('[value="recent"]');
+  recent.hidden = isHome;
+  recent.disabled = isHome;
+  recent.textContent = view === "history" ? "По просмотру" : "По сохранению";
+  sort.value = ordering[view];
+  byId("sort-box").hidden = !isHome && !items.some(item => item.kind !== "search");
+  byId("total").hidden = false;
+  byId("total").textContent = items.length;
+  byId("list").replaceChildren(...items.slice().sort(compareJobs).map(card));
+}
+
+function matchingJobs() {
+  const terms = fold(keyword).split(/\s+/);
+  return feed.jobs.filter(job => {
+    if (role && role !== job.role) return false;
+    if (city && !fold(job.location).split(/[^a-z]+/).includes(fold(city))) return false;
+    if (byId("source").value && job.source !== byId("source").value) return false;
+    if (byId("unseen").checked && isViewed(job)) return false;
+    const haystack = fold([job.position, job.company, job.location, job.district, job.title,
+      job.requirements, job.excerpt].filter(Boolean).join(" "));
+    return terms.every(term => haystack.includes(term));
+  });
+}
+
 function render() {
   syncStatus();
   updateCount();
   for (const tab of document.querySelectorAll("nav button")) {
     tab.setAttribute("aria-pressed", tab.id === view);
   }
-  byId("search-section").hidden = view !== "home";
-  byId("quick").hidden = view !== "home";
+  const home = view === "home";
+  const live = Boolean(feed.updatedAt);
+  byId("search-section").hidden = !home;
+  byId("quick").hidden = !home;
   byId("sites-section").hidden = view !== "sites";
   byId("content").hidden = view === "sites";
   byId("clear-history").hidden = view !== "history" || !viewed.length;
-  byId("reset").hidden = view !== "home" || !(role || city);
+  const filtered = role || city || keyword || byId("source").value || byId("unseen").checked;
+  byId("reset").hidden = !filtered;
+  byId("refine").hidden = !home || (!live && !filtered);
+  byId("source-box").hidden = byId("unseen-box").hidden = !live;
+  byId("sort-box").hidden = byId("total").hidden = true;
   if (view === "sites") return;
   for (const button of byId("cities").children) {
-    button.setAttribute("aria-pressed", button.textContent === city);
+    button.setAttribute("aria-pressed", button.dataset.city === city);
   }
   const list = byId("list");
   const intro = byId("intro");
@@ -242,7 +398,7 @@ function render() {
     const items = historyView ? viewed : saved;
     heading.textContent = historyView ? "История просмотров" : "Сохранённые";
     intro.textContent = historyView ?
-      "Сначала недавно открытые вакансии. Время по Стамбулу. История хранится в этом браузере." :
+      "Время по Стамбулу. История хранится в этом браузере." :
       "Ваши поиски и вакансии хранятся в этом браузере.";
     if (!items.length) {
       const empty = node("div", "empty", historyView ?
@@ -253,21 +409,24 @@ function render() {
       empty.append(back);
       list.append(empty);
     } else {
-      // Retain the snapshot after a job leaves the feed, enriching older bookmarks with dates.
       const current = new Map(feed.jobs.map(job => [job.id, job]));
-      list.append(...items.map(item => card({...item, ...current.get(item.id)})));
+      renderList(items.map(item => {
+        const latest = current.get(item.id);
+        return latest ? {...latest, viewedAt: item.viewedAt} : item;
+      }));
     }
     return;
   }
-  const searches = (role ? [role] : Object.keys(roles)).map(key =>
-    card({id: "search-" + key + "-" + city, role: key, city, kind: "search"}));
-  if (feed.updatedAt) {
-    const jobs = feed.jobs.filter(job => (!role || role === job.role) &&
-      (!city || fold(job.location).split(/[^a-z]+/).includes(fold(city))));
+  const searches = (role ? [role] : Object.keys(roles)).map(key => card({
+    id: "search-" + key + "-" + city + (keyword ? "-" + keyword : ""),
+    role: key, city, keyword, kind: "search",
+  }));
+  if (live) {
+    const jobs = matchingJobs();
     heading.textContent = "Вакансии" + (city ? " · " + city : "");
-    intro.textContent = jobs.length ? "Подборка из поиска Google · " + jobs.length :
-      "Совпадений в последней подборке нет. Попробуйте поискать на сайтах ниже.";
-    list.append(...jobs.map(card));
+    intro.textContent = jobs.length ? "" :
+      "Совпадений нет. Измените фильтры или попробуйте поиск на сайтах ниже.";
+    renderList(jobs);
     byId("links").replaceChildren(...searches);
     byId("more").hidden = false;
   } else {
@@ -286,6 +445,7 @@ function showView(value) {
 function applyFilters(scroll) {
   city = byId("city").value;
   role = byId("role").value;
+  keyword = byId("query").value.trim();
   render();
   if (scroll) byId("results").scrollIntoView({block: "start"});
 }
@@ -303,18 +463,42 @@ byId("filters").onsubmit = event => {
   event.preventDefault();
   applyFilters(true);
 };
-byId("filters").onchange = () => applyFilters(false);
+byId("filters").oninput = () => applyFilters(false);
+byId("source").onchange = byId("unseen").onchange = render;
+byId("sort").onchange = () => {
+  ordering[view] = byId("sort").value;
+  render();
+};
+byId("browse").onclick = () => showView("sites");
 byId("reset").onclick = () => {
   byId("filters").reset();
+  byId("source").value = "";
+  byId("unseen").checked = false;
   applyFilters(false);
 };
 byId("help").onclick = () => byId("guide").showModal();
 
-function loadCities() {
+function feedOptions() {
+  const source = byId("source");
+  const selected = source.value;
+  const sites = [...new Set(feed.jobs.map(job => job.source).filter(Boolean))];
+  sites.sort((a, b) => collator.compare(boardName(a), boardName(b)));
+  source.replaceChildren(new Option("Все сайты", ""));
+  for (const site of sites) source.add(new Option(boardName(site), site));
+  if (sites.includes(selected)) source.value = selected;
+
   const popular = ["İstanbul", "Ankara", "İzmir", "Antalya", "Bursa", "Adana"];
-  for (const place of provinces) byId("city").add(new Option(place, place));
-  for (const place of popular) {
+  const counts = new Map();
+  for (const job of feed.jobs) {
+    if (provinces.includes(job.location)) counts.set(job.location, (counts.get(job.location) || 0) + 1);
+  }
+  const cities = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || collator.compare(a, b));
+  byId("cities").replaceChildren();
+  byId("places-heading").textContent = cities.length ? "Города в подборке" : "Популярные города";
+  for (const place of cities.length ? cities : popular) {
     const button = node("button", "chip", place);
+    button.dataset.city = place;
+    if (counts.has(place)) button.append(node("span", "", String(counts.get(place))));
     button.onclick = () => {
       byId("city").value = city === place ? "" : place;
       applyFilters(true);
@@ -334,11 +518,17 @@ async function loadFeed() {
   } catch {
     feed = {...feed, state: "error"};
   }
-  if (JSON.stringify(feed) !== previous) render();
+  if (JSON.stringify(feed) !== previous) {
+    feedOptions();
+    render();
+  } else {
+    syncStatus();
+  }
   setTimeout(loadFeed, feed.state === "loading" ? 4000 : 60000);
 }
 
-loadCities();
+for (const place of provinces) byId("city").add(new Option(place, place));
+feedOptions();
 if (window.location.protocol === "file:") {
   feed.state = "manual";
   render();

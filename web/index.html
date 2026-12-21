@@ -13,6 +13,11 @@
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="sort-icon" viewBox="0 0 24 24"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4"/></symbol>
+    <symbol id="building" viewBox="0 0 24 24"><path d="M2 21h20M5 20V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v15M10 20v-5h4v5M10 8h4m-2-2v4"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><path d="M6.8 3.2 9.4 8a1.6 1.6 0 0 1-.4 1.8l-1.4 1.4a13 13 0 0 0 5.3 5.2l1.3-1.4a1.6 1.6 0 0 1 1.9-.4l4.6 2.6c1 .6.7 2.7-.3 3.7-2.1 2.1-8.6-.8-13.2-5.3S0 4.7 2.8 2.9c1.1-.8 3-.9 4 .3Z"/></symbol>
+    <symbol id="briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12q10 5 20 0M12 13v3"/></symbol>
     <symbol id="recent" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.2 7M3 5v6h6m3-4v5l3 2"/></symbol>
     <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
@@ -46,7 +51,7 @@
   <main class="wrap">
     <section id="search-section" aria-label="Поиск вакансий">
       <div class="hero">
-        <div><h1>Работа врачом в Турции</h1>
+        <div><h1>Работа врачом <span>в Турции</span></h1>
         <p>Общая практика, скорая помощь и приёмные отделения</p></div>
         <img src="istanbul.svg" alt="">
       </div>
@@ -63,12 +68,39 @@
           <span>Провинция<select id="city"><option value="">Вся Турция</option></select></span>
           <svg class="icon"><use href="#down"/></svg>
         </label>
-        <button class="primary"><svg class="icon"><use href="#search"/></svg>Найти вакансии</button>
+        <label class="keyword"><svg class="icon"><use href="#building"/></svg>
+          <span>Ключевые слова<input id="query" type="search" placeholder="Клиника или район" maxlength="110" autocomplete="off"></span>
+        </label>
+        <button class="primary"><svg class="icon"><use href="#search"/></svg>Найти</button>
       </form>
     </section>
     <div class="columns" id="content">
       <div id="results">
-        <div class="heading"><h2 id="heading">Поиск на сайтах</h2><button id="reset" hidden>Сбросить фильтры</button><button id="clear-history" hidden>Очистить историю</button></div>
+        <div class="heading">
+          <div class="result-title"><h2 id="heading">Поиск на сайтах</h2><span id="total" hidden></span></div>
+          <label class="sort-box" id="sort-box" hidden>
+            <svg class="icon"><use href="#sort-icon"/></svg>
+            <select id="sort" aria-label="Сортировка вакансий">
+              <option value="recent" hidden>Недавние</option>
+              <option value="newest" selected>Сначала новые</option>
+              <option value="oldest">Сначала старые</option>
+              <option value="site">По сайтам</option>
+              <option value="city">По городам</option>
+              <option value="deadline">По сроку отклика</option>
+            </select>
+            <svg class="icon"><use href="#down"/></svg>
+          </label>
+        </div>
+        <div id="refine" hidden>
+          <label class="site-filter" id="source-box">
+            <svg class="icon"><use href="#globe"/></svg>
+            <select id="source" aria-label="Фильтр по сайту"><option value="">Все сайты</option></select>
+            <svg class="icon"><use href="#down"/></svg>
+          </label>
+          <label class="toggle" id="unseen-box"><input type="checkbox" id="unseen">Скрыть просмотренные</label>
+          <button id="reset" hidden>Сбросить фильтры</button>
+        </div>
+        <button id="clear-history" hidden>Очистить историю</button>
         <p id="intro"></p>
         <p id="storage-error" role="alert" hidden>Не удалось сохранить изменения в браузере. Они будут доступны до перезагрузки страницы.</p>
         <div id="list" aria-live="polite"></div>
@@ -78,16 +110,21 @@
         </div>
       </div>
       <aside>
-        <section class="panel">
+        <section class="panel" id="quick">
+          <div class="panel-title"><svg class="icon"><use href="#pin"/></svg><h3 id="places-heading">Популярные города</h3></div>
+          <div id="cities"></div>
+        </section>
+        <section class="panel" id="updates">
           <div class="panel-title"><svg class="icon"><use href="#calendar"/></svg><h3>Ежедневная лента</h3></div>
           <div id="status" role="status">Проверяем обновления…</div>
           <p id="sync"></p>
           <button class="text-button" id="help">Как подключить <svg class="icon"><use href="#arrow"/></svg></button>
         </section>
-        <section class="panel" id="quick">
-          <h3>Популярные города</h3>
-          <div id="cities"></div>
-        </section>
+        <button class="board-link panel" id="browse">
+          <svg class="icon"><use href="#globe"/></svg>
+          <span>Все сайты вакансий<small>Включая İşin Olsun и Tıp İlanları</small></span>
+          <svg class="icon"><use href="#arrow"/></svg>
+        </button>
       </aside>
     </div>
     <section id="sites-section" aria-labelledby="sites-heading" hidden>

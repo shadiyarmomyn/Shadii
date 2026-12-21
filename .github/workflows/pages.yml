@@ -38,6 +38,9 @@ jobs:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           ALLOW_MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_manual }}
         run: python3 publish.py
+      - name: Check listing cards
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 tests/check_feed.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web

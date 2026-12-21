@@ -82,14 +82,69 @@ def check(browser, width):
     page.click("#sites")
     directory = page.locator("#sites-section")
     expect(directory).to_be_visible()
+    expect(directory.locator("a").filter(has_text="Tıp İlanları")).to_have_attribute("href", "https://tipilan.com/")
     for name in ("Kariyer.net", "İşin Olsun", "Tıp İlanları"):
         site = directory.locator("a").filter(has_text=name)
         expect(site).to_be_visible()
         assert site.get_attribute("href").startswith("https://")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # Fresh, older and undated listings across boards. Preserve date order on ties.
+    feed["jobs"] = [
+        dict(first, source="kariyer.net", publishedAt="2026-01-09", position="Pratisyen Hekim",
+             company="Örnek Hastanesi", district="Çiğli", requirements="Tıp diploması",
+             email="hr@example.org", phone="+903120000000", hrUrl="https://example.org/hr",
+             validThrough="2026-02-06"),
+        dict(second, source="tr.linkedin.com", company="Örnek Sağlık", publishedAt="2026-02-10"),
+        dict(first, id="3", source="eleman.net", location="Türkiye", url="https://example.org/3",
+             validThrough="2026-01-20", title="Acil Servis Hekimi", role="emergency",
+             excerpt="<b>example</b>", hrUrl="javascript:alert(1)", phone="123", email="bad"),
+    ]
+    page.reload()
+    page.click("#home")
+    expect(links).to_have_count(3)
+
+    def check_order(sort, expected):
+        page.select_option("#sort", sort)
+        assert links.evaluate_all("links => links.map(l => l.href.split('/').pop())") == list(expected)
+
+    check_order("newest", "213")
+    check_order("oldest", "123")
+    check_order("site", "312")
+    check_order("city", "213")
+    check_order("deadline", "312")
+    expect(cards.first.locator(".published")).to_contain_text("не указана")
+    cards.first.locator(".more-info").click()
+    expect(cards.first.locator(".contacts, .excerpt b")).to_have_count(0)
+    expect(cards.first.locator(".excerpt")).to_have_text("<b>example</b>")
+    page.fill("#query", "cigli")
+    expect(cards).to_have_count(1)
+    expect(cards.locator(".company")).to_have_text("Örnek Hastanesi")
+    expect(cards.locator(".location")).to_contain_text("Çiğli")
+    expect(cards.locator(".deadline")).to_contain_text("6 февр.")
+    cards.locator(".more-info").click()
+    expect(cards.locator(".requirements")).to_have_text("Tıp diploması")
+    expect(cards.locator(".contacts a")).to_have_count(3)
+    for target in ("mailto:hr@example.org", "tel:+903120000000", "https://example.org/hr"):
+        expect(cards.locator(f'.contacts a[href="{target}"]')).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.fill("#query", "ornek")
+    expect(cards).to_have_count(2)
+    page.select_option("#source", "tr.linkedin.com")
+    expect(cards).to_have_count(1)
+    cards.locator(".more-info").click()
+    expect(cards.locator(".find-hr")).to_be_visible()
+    open_job(second)
+    page.check("#unseen")
+    expect(cards).to_have_count(0)
+    page.click("#reset")
+    expect(cards).to_have_count(3)
+    page.click("#history")
+    expect(links).to_have_count(1)
+    page.click("#favorites")
+    expect(cards.locator(".company")).to_have_text("Örnek Hastanesi")
     assert not errors, errors
     context.close()
-    print(f"History, publication dates, bookmarks and sites passed at {width}px")
+    print(f"Card details, sorting, filters, history, dates, bookmarks and sites passed at {width}px")
 
 
 if __name__ == "__main__":

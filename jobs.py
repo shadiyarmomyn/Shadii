@@ -2,7 +2,6 @@
 import hashlib
 import json
 import re
-import unicodedata
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -11,6 +10,7 @@ from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import urlopen
 
 import postings
+from places import PROVINCES, normalize, parse_place
 
 WEB = Path(__file__).resolve().parent / "web"
 ISTANBUL = timezone(timedelta(hours=3), "Europe/Istanbul")
@@ -25,16 +25,6 @@ JOB_PATHS = {
 SITES = " OR ".join(f"site:{domain}{path}" for domain, path in JOB_PATHS.items())
 
 
-def normalize(text):
-    text = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    return " ".join(re.findall(r"[a-z0-9]+", text))
-
-
-# Keep one JSON array for the filter and offline (file://) browser use.
-province_script = (WEB / "provinces.js").read_text(encoding="utf-8").strip()
-PROVINCES = json.loads(province_script.removeprefix("const provinces = ").removesuffix(";"))
-PROVINCE_NAMES = {normalize(p): p for p in PROVINCES}
 MONTHS = {
     alias: number
     for names in ("ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik",
@@ -105,18 +95,32 @@ def publication(row):
     return {}
 
 
+POSITIONS = {
+    "general": "Pratisyen Hekim",
+    "ambulance": "Ambulans Hekimi",
+    "emergency": "Acil Servis Hekimi",
+}
+ROLE_WORDS = re.compile(
+    r"\b(?:gece\s+(?:staff\s+)?)?(pratisyen|ambulans|acil)(?:\s+servis)?\s+"
+    r"(?:hekim|doktor|tabip|tabib)\w*\b(?:\s*\(\s*(?:acil hekim\w*|gece|gündüz|nöbetçi)\s*\))?", re.I)
+EMPLOYER = re.compile(
+    r"\b(?:hastane\w*|klini[kğ]\w*|sağlık|tıp merkezi|medical|medikal|üniversitesi|"
+    r"hospital|poliklinik\w*|ambulans|hizmetleri|OSGB|A\.?Ş\.?|Ltd|grubu|vakfı)\b", re.I)
+
+
 def classify(title):
     words = normalize(title)
     if not re.search(r"\b(?:hekim|doktor|tabip|tabib)\w*\b", words):
         return None
     if re.search(r"\b(?:dis hekim|veteriner|hemsire|paramedik|sofor|teknisyen|asistan|att)\w*\b", words):
         return None
-    if re.search(r"\bambulans\b", words):
-        return "ambulance"
-    if re.search(r"\bacil\b", words):
-        return "emergency"
-    if re.search(r"\bpratisyen\b", words):
-        return "general"
+    # An employer such as "Özel Ambulans Servisi" can advertise a generalist.
+    role = ROLE_WORDS.search(words)
+    if role:
+        return {"ambulans": "ambulance", "pratisyen": "general", "acil": "emergency"}[role[1]]
+    for term, category in (("ambulans", "ambulance"), ("acil", "emergency"), ("pratisyen", "general")):
+        if term in words.split():
+            return category
     return None
 
 
@@ -131,21 +135,7 @@ def safe_url(value):
         return False
 
 
-
-POSITIONS = {
-    "general": "Pratisyen Hekim",
-    "ambulance": "Ambulans Hekimi",
-    "emergency": "Acil Servis Hekimi",
-}
-ROLE_WORDS = re.compile(
-    r"\b(?:pratisyen|ambulans|acil(?: servis)?)\s+(?:hekim|doktor|tabip|tabib)\w*\b", re.I)
-EMPLOYER = re.compile(
-    r"\b(?:hastane\w*|klini[kğ]\w*|sağlık|hastanesi|tıp merkezi|medical|medikal|"
-    r"hospital|poliklinik\w*|ambulans|hizmetleri|OSGB|A\.?Ş\.?|Ltd|grubu|vakfı)\b", re.I)
-
-
-def employer_from_title(title):
-    # Keep only employer-like names in known board formats.
+def employer_from_title(title, slug):
     match = re.match(r"(.{2,100}?)\s+şirketi\s+.+?konumunda\s+", title, re.I)
     if match:
         return match[1].strip()
@@ -154,33 +144,20 @@ def employer_from_title(title):
         return ""
     before = title[:role.start()].strip(" -|–·,")
     after = re.split(r"\s+[-|–·]\s+", title[role.end():])
+    # Boards may use either "company position" or "position company".
+    # Check short brand names against the start of the actual listing URL.
+    path = normalize(slug)
     for part in [before, *after]:
         part = part.strip(" -|–·,")
-        if not EMPLOYER.search(part) or len(part) > 105 or re.search(r"\.{2}|…|iş ilan|aranıyor", part, re.I):
+        plain = normalize(part)
+        if (len(plain) < 3 or len(part) > 105 or plain in PROVINCES
+                or re.search(r"\biş ilan|aranıyor|konumunda|kariyer\.net|eleman\.net", part, re.I)):
             continue
-        return part
+        truncated = part.endswith(("...", "…"))
+        if (EMPLOYER.search(part) or path.startswith(plain + " " + normalize(role[0]))
+                or (truncated and len(plain) > 8 and path.startswith(plain + " "))):
+            return re.sub(r"\s*\.{3}$", "…", part)
     return ""
-
-
-def parse_place(job, *fields):
-    parts = [v for v in fields if isinstance(v, str) and v]
-    if not parts:
-        return
-    words = normalize(" ".join(parts)).split()
-    city = next((PROVINCE_NAMES[w] for w in words if w in PROVINCE_NAMES), None)
-    if city:
-        job["location"] = city
-    city = job["location"]
-    if city == "Türkiye":
-        return
-    for value in parts:
-        # Only use explicit district/province pairs from the listing.
-        for match in re.finditer(r"\b([a-zçğıöşüâî-]+)\s*/\s*([a-zçğıöşüâî-]+)\b", value, re.I):
-            for a, b in (match.groups(), match.groups()[::-1]):
-                if (normalize(a) == normalize(city) and normalize(b) not in PROVINCE_NAMES
-                        and normalize(b) not in {"turkiye", "turkey", "tr"}):
-                    job["district"] = b
-                    return
 
 
 def set_deadline(job, value):
@@ -223,16 +200,10 @@ def apply_posting(job, data):
             region = postings.text(address.get("addressRegion"))
             locality = postings.text(address.get("addressLocality"))
             if region or locality:
-                job.pop("district", None)
-                parse_place(job, region, locality)
-                for province, district in [(region, locality), (locality, region)]:
-                    if (normalize(province) in PROVINCE_NAMES and district
-                            and normalize(district) not in PROVINCE_NAMES
-                            and normalize(district) not in {"turkiye", "turkey", "tr"}):
-                        job["district"] = district
+                parse_place(job, region, locality, address=True)
                 break
         elif isinstance(address, str):
-            parse_place(job, address)
+            parse_place(job, address, address=True)
             break
     job.update(publication({"datePosted": data.get("datePosted")}))
     extract_description(job, data, postings.text(data.get("description"), 6000))
@@ -262,15 +233,20 @@ def organic_job(row):
         identity += "?" + parsed.query
     job_id = hashlib.sha256(identity.encode()).hexdigest()[:20]
     match = ROLE_WORDS.search(title)
+    position = re.sub(r"\(\s+", "(", match[0]) if match else POSITIONS[role]
     job = dict(id=job_id, role=role, title=title, location="Türkiye", source=source, url=url,
-               position=match[0] if match else POSITIONS[role], **publication(row))
+               position=position, **publication(row))
     snippet = postings.text(row.get("snippet"), 420)
-    parse_place(job, title, unquote(parsed.path).replace("/", " "), snippet)
-    company = postings.text(row.get("company_name")) or employer_from_title(title)
+    slug = unquote(parsed.path[len(prefix):])
+    parse_place(job, title, slug, snippet)
+    company = postings.text(row.get("company_name")) or employer_from_title(title, slug)
     if company:
         job["company"] = company
     if snippet:
         job["excerpt"] = snippet
+    printed_date = re.search(r"iş ilanı\s*[-–]\s*(\d{2}\.\d{2}\.\d{4})\b", title, re.I)
+    if printed_date and job.get("dateKind") != "posted":
+        job.update(publication({"datePosted": printed_date[1]}))
     extract_description(job, row, snippet)
     return job
 

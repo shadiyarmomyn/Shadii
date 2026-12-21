@@ -193,28 +193,39 @@ def fetch_postings(jobs, paths):
         host, entries = pair
         opener = build_opener(NoRedirect())
         results = {}
+        pages = 0
+        outcome = "complete"
         try:
             rules = policy_for(opener, host)
             if rules is None:
+                outcome = "robots.txt unavailable"
                 return results
             wait = max(1, rules.crawl_delay(AGENT) or 0)
             for job in entries:
                 if time.monotonic() + wait > deadline:
+                    outcome = "time budget reached"
                     break
                 if not rules.can_fetch(AGENT, job["url"]):
+                    outcome = "restricted by robots.txt"
                     continue
                 time.sleep(wait)
                 try:
-                    data = schema_job(read_public(opener, job["url"], MAX_BYTES))
+                    page = read_public(opener, job["url"], MAX_BYTES)
+                    pages += 1
+                    data = schema_job(page)
                     if data:
                         results[job["id"]] = data
                 except HTTPError as exc:
+                    outcome = f"HTTP {exc.code}"
                     if exc.code in (401, 403, 429):
                         break
                 except (ValueError, AssertionError, RecursionError):
                     continue
-        except (OSError, HTTPException, ValueError):
-            logging.info("No public listing data from %s", host)
+        except (OSError, HTTPException, ValueError) as error:
+            outcome = type(error).__name__
+        finally:
+            logging.getLogger(__name__).info("%s: %d JobPosting records from %d pages (%s)",
+                                             host, len(results), pages, outcome)
         return results
 
     postings = {}

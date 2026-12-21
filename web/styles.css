@@ -423,8 +423,6 @@ dialog ol { padding-left: 22px }
   #query { min-width: 0 }
   .board-link { grid-column: 1/-1 }
   .heading { margin-bottom: 12px }
-}
-@media(max-width: 920px) {
   #filters { grid-template-columns: 1fr 1fr; padding: 12px; gap: 10px 0 }
   #filters label, #filters label:first-child { padding: 7px 10px; gap: 9px; border: none }
   #filters label:first-child, #filters .keyword { border-right: 1px solid var(--line) }

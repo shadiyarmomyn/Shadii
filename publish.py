@@ -1,6 +1,7 @@
 """Prepare the Pages artifact. Never replace a working feed on a scheduled failure."""
 from collections import Counter
 import json
+import logging
 import os
 
 from app import CACHE, refresh
@@ -34,5 +35,11 @@ def build(key, *, allow_manual=False):
 
 
 if __name__ == "__main__":
+    if os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        logger = logging.getLogger("postings")
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("::notice::%(message)s"))
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
     raise SystemExit(build(os.getenv("SERPAPI_KEY", "").strip(),
                            allow_manual=os.getenv("ALLOW_MANUAL") == "true"))

@@ -207,7 +207,7 @@ function detailsPanel(item) {
     requirements.lang = "tr";
     panel.append(node("h4", "", "Требования"), requirements);
   }
-  if (item.excerpt && !item.excerpt.includes(item.requirements || "\n")) {
+  if (item.excerpt && (!item.requirements || !item.excerpt.includes(item.requirements))) {
     const excerpt = node("p", "excerpt", item.excerpt);
     excerpt.lang = "tr";
     panel.append(node("h4", "", "Фрагмент из поиска Google"), excerpt);
@@ -222,7 +222,7 @@ function detailsPanel(item) {
   } else {
     panel.append(node("p", "", "Прямых контактов в доступных данных нет. Проверьте способ отклика в самой вакансии."));
     if (item.company) {
-      const terms = [item.company, cityName(item), "insan kaynakları iletişim"].filter(Boolean);
+      const terms = [item.company.replace(/…$/, ""), cityName(item), "insan kaynakları iletişim"].filter(Boolean);
       const query = encodeURIComponent(terms.join(" "));
       panel.append(external("Найти отдел кадров в Google", "https://www.google.com/search?q=" + query, "find-hr"));
     }
@@ -300,7 +300,7 @@ function syncStatus() {
   const notes = {
     loading: "Ищем вакансии на турецких сайтах.",
     manual: "Подключите SerpApi, чтобы получать свежие вакансии каждый день в 08:00 по Стамбулу.",
-    ready: "Ищем вакансии каждый день в 08:00.",
+    ready: "Плановое обновление каждый день в 08:00.",
     error: "Не удалось получить свежие вакансии. Доступен поиск на сайтах.",
     stale: "Проверьте расписание обновлений.",
   };
@@ -356,7 +356,10 @@ function renderList(items) {
 function matchingJobs() {
   const terms = fold(keyword).split(/\s+/);
   return feed.jobs.filter(job => {
-    if (role && role !== job.role) return false;
+    if (role && role !== job.role) {
+      const dualRole = role === "emergency" && /\bacil (?:servis )?hekim/i.test(job.position);
+      if (!dualRole) return false;
+    }
     if (city && !fold(job.location).split(/[^a-z]+/).includes(fold(city))) return false;
     if (byId("source").value && job.source !== byId("source").value) return false;
     if (byId("unseen").checked && isViewed(job)) return false;

@@ -34,6 +34,25 @@ class SourcesTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(vacancy(url)["channel"], "board")
 
+    def test_iskur_requires_an_individual_id_and_ignores_tracking(self):
+        base = "https://esube.iskur.gov.tr/Istihdam/AcikIsIlanDetay.aspx"
+        first = vacancy(base + "?uiID=00000012345", "Açık İş İlan Detayı", "Pratisyen Hekim")
+        self.assertEqual(first["role"], "general")
+        self.assertEqual(first["id"], vacancy(base + "?lang=tr&uiID=00000012345")["id"])
+        self.assertNotEqual(first["id"], vacancy(base + "?uiID=00000012346")["id"])
+        self.assertIsNone(vacancy(base))
+        self.assertIsNone(vacancy(base + "?uiID=bad"))
+        self.assertIsNone(vacancy(base + "?uiID=00000012345", "Hemşire", "Pratisyen Hekim"))
+
+    def test_classified_and_medical_center(self):
+        url = "https://www.sahibinden.com/ilan/is-ilanlari-saglik-ambulans-hekimi-12345678/detay"
+        self.assertEqual(vacancy(url)["channel"], "board")
+        self.assertIsNone(vacancy("https://www.sahibinden.com/is-ilanlari-saglik"))
+        clinic = "https://ornektipmerkezi.com/pratisyen-hekim/"
+        self.assertEqual(vacancy(clinic, "Pratisyen Hekim")["channel"], "web")
+        self.assertIsNone(vacancy(clinic, "Pratisyen Hekim", "Sağlık bilgileri"))
+        self.assertIsNone(vacancy("https://tipilan.com/pratisyen-hekim-is-ilanlari/"))
+
     def test_reject_category_pages_and_news(self):
         for url in ("https://tipilan.com/", "https://isinolsun.com/is-ilanlari/ambulans-hekimi",
                     "https://www.kariyer.net/pozisyonlar/ambulans-hekimi", "https://instagram.com/clinic/",

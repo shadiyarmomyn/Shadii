@@ -38,8 +38,8 @@ JOB_PATHS = {
 BOARD_PAGES = {
     "secretcv.com": r"/[^/]+/[^/]+-is-ilan(?:lari|i)-\d+/?",
     "elemanonline.com.tr": r"/[^/]+-i\d+(?:\.html)?/?",
-    "tipilan.com": r"/(?:ilan(?:lar)?/[^/]+|[^/]*(?:hekim|doktor|tabip)[^/]*)/?",
-    "iskur.gov.tr": r"/[^/]*[iI]lan[^/]+/[^/]+",
+    "tipilan.com": r"/(?:ilan(?:-detay)?/[^/]+|[^/]*(?:hekim|doktor|tabip)[^/]*)/?",
+    "sahibinden.com": r"/ilan/is-ilanlari-[^/]+-\d{6,}/detay/?",
     "iskurisilanlari.com": r"/[^/]*(?:hekim|doktor|tabip)[^/]+/?",
 }
 SOCIAL_PAGES = {
@@ -244,6 +244,14 @@ def listing_path(source, parsed, title, snippet):
     prefix = JOB_PATHS.get(source)
     if not path.strip("/") or ".." in unquote(path) or "\\" in unquote(path):
         return None
+    if source == "esube.iskur.gov.tr":
+        match = re.search(r"(?:^|&)uiID=(\d{6,15})(?:&|$)", parsed.query, re.I)
+        if match and path.lower() == "/istihdam/acikisilandetay.aspx":
+            return path.lower() + "?uiID=" + match[1], "board"
+        return None
+    if source == "tipilan.com" and re.search(r"\b(?:ilanlari|ilanlar|kategori|etiket|arama)\b",
+                                            normalize(unquote(path))):
+        return None
     if source == "tr.indeed.com":
         match = re.search(r"(?:^|&)jk=([a-zA-Z0-9]+)(?:&|$)", parsed.query)
         return (path + "?jk=" + match[1], "board") if match and path == prefix else None
@@ -267,9 +275,12 @@ def listing_path(source, parsed, title, snippet):
     if re.search(r"\b(?:is ilanlari|ilanlar|kategori|etiket|category|tag|arama|search|maaslari|nedir)\b",
                  normalize(title) + " " + slug):
         return None
-    if (ROLE_WORDS.search(slug) and HIRING.search(normalize(title))
-            or re.search(r"\b(?:ilan|is ilani|jobs|kariyer|career|careers|basvuru|duyuru)\b", slug)
-            and ROLE_WORDS.search(normalize(title)) and len(slug.split()) > 1):
+    role_in_title = ROLE_WORDS.search(normalize(title))
+    clinic = re.search(r"(?:hastane|tipmerkezi|klinik)", source)
+    if ROLE_WORDS.search(slug) and (HIRING.search(normalize(title)) or (clinic and role_in_title)):
+        return path, "web"
+    careers_page = re.search(r"\b(?:ilan|is ilani|jobs|kariyer|career|careers|basvuru|duyuru)\b", slug)
+    if careers_page and role_in_title and len(slug.split()) > 1:
         return path, "web"
     return None
 
@@ -290,8 +301,16 @@ def organic_job(row):
         return None
     path, channel = listing
     role = classify(title)
-    if not role and channel == "social" and not re.search(r"\b(hemsire|sofor|paramedik)\w*", normalize(title)):
-        role = classify(snippet)
+    if not role:
+        # A board may use a generic page heading or just “Doktor”. Accept
+        # an explicit physician title from the excerpt in those cases only.
+        heading = normalize(title)
+        generic = (heading.startswith(("acik is ilan detay", "acik is ilani detay"))
+                   or re.match(r"^(?:doktor|hekim|tabip)(?: is ilani|$)", heading))
+        if (channel == "social" or (channel == "board" and generic)) and not re.search(
+                r"\b(?:hemsire|sofor|paramedik|teknisyen|asistan|veteriner|dis hekim)\w*", heading):
+            if ROLE_WORDS.search(normalize(snippet)):
+                role = classify(snippet)
     if not role:
         return None
     identity = source + path.rstrip("/")

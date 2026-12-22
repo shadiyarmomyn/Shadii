@@ -129,6 +129,7 @@ const boardNames = {
   "tr.indeed.com": "Indeed", "tr.linkedin.com": "LinkedIn", "linkedin.com": "LinkedIn",
   "isinolsun.com": "İşin Olsun", "tipilan.com": "Tıp İlanları", "secretcv.com": "Secretcv",
   "elemanonline.com.tr": "ElemanOnline", "isbul.net": "İşbul.net", "tr.jooble.org": "Jooble",
+  "esube.iskur.gov.tr": "İŞKUR", "sahibinden.com": "Sahibinden",
   "instagram.com": "Instagram", "facebook.com": "Facebook",
 };
 const boardName = site => Object.hasOwn(boardNames, site) ? boardNames[site] : site;

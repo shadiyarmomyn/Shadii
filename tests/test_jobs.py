@@ -71,7 +71,7 @@ class SearchTests(unittest.TestCase):
     @patch("jobs.urlopen")
     def test_turkish_search(self, request):
         request.return_value = io.BytesIO(json.dumps({"organic_results": [vacancy()]}).encode())
-        self.assertEqual(jobs.search("Ambulans Hekimi", "test-key"), [vacancy()])
+        self.assertEqual(jobs.search(jobs.QUERIES[0], "test-key"), [vacancy()])
         url = urlsplit(request.call_args.args[0])
         params = parse_qs(url.query)
         self.assertEqual((url.scheme, url.hostname), ("https", "serpapi.com"))

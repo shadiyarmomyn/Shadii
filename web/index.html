@@ -9,10 +9,14 @@
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
   <script src="provinces.js" defer></script>
+  <script src="contacts.js" defer></script>
+  <script src="hospitals.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 5.5h18M3 12h18M3 18.5h18"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
     <symbol id="sort-icon" viewBox="0 0 24 24"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4"/></symbol>
     <symbol id="building" viewBox="0 0 24 24"><path d="M2 21h20M5 20V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v15M10 20v-5h4v5M10 8h4m-2-2v4"/></symbol>
     <symbol id="mail" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
@@ -35,13 +39,19 @@
   </svg>
   <header>
     <div class="wrap top">
+      <div id="navigation">
+        <button id="menu" aria-label="Меню" aria-expanded="false" aria-controls="sections" title="Меню">
+          <svg class="icon" aria-hidden="true"><use href="#menu-icon"/></svg>
+        </button>
+        <nav id="sections" aria-label="Разделы" hidden>
+          <button id="home" aria-pressed="true"><svg class="icon"><use href="#search"/></svg>Поиск вакансий</button>
+          <button id="favorites" aria-pressed="false"><svg class="icon"><use href="#bookmark"/></svg>Сохранённые <span id="count" hidden></span></button>
+          <button id="history" aria-pressed="false"><svg class="icon"><use href="#recent"/></svg>История</button>
+          <button id="sites" aria-pressed="false"><svg class="icon"><use href="#globe"/></svg>Сайты</button>
+          <button id="hospitals" aria-pressed="false"><svg class="icon"><use href="#building"/></svg>Больницы</button>
+        </nav>
+      </div>
       <a class="brand" href="./"><img src="icon.svg" alt="" width="37" height="37">Hekim<span>Bul</span></a>
-      <nav aria-label="Разделы">
-        <button id="home" aria-pressed="true"><svg class="icon"><use href="#search"/></svg><span>Поиск<span class="long"> вакансий</span></span></button>
-        <button id="favorites" aria-pressed="false"><svg class="icon"><use href="#bookmark"/></svg>Сохранённые <span id="count" hidden></span></button>
-        <button id="history" aria-pressed="false"><svg class="icon"><use href="#recent"/></svg>История</button>
-        <button id="sites" aria-pressed="false"><svg class="icon"><use href="#globe"/></svg>Сайты</button>
-      </nav>
       <div class="time">
         <svg viewBox="0 0 30 20" width="24" aria-hidden="true"><rect width="30" height="20" rx="3" fill="#e52037"/><circle fill="white" cx="11" cy="10" r="6"/><circle fill="#e52037" cx="12.8" cy="10" r="4.8"/><path fill="white" d="m15 10 5.6-1.8-3.5 4.7V7.1l3.5 4.7z"/></svg>
         Стамбул <time id="clock"></time>
@@ -49,6 +59,7 @@
     </div>
   </header>
   <main class="wrap">
+    <p id="storage-error" role="alert" hidden>Не удалось сохранить изменения в браузере. Они будут доступны до перезагрузки страницы.</p>
     <section id="search-section" aria-label="Поиск вакансий">
       <div class="hero">
         <div><h1>Работа врачом <span>в Турции</span></h1>
@@ -102,7 +113,6 @@
         </div>
         <button id="clear-history" hidden>Очистить историю</button>
         <p id="intro"></p>
-        <p id="storage-error" role="alert" hidden>Не удалось сохранить изменения в браузере. Они будут доступны до перезагрузки страницы.</p>
         <div id="list" aria-live="polite"></div>
         <div id="more" hidden>
           <h2>Поиск на сайтах</h2>
@@ -120,6 +130,11 @@
           <p id="sync"></p>
           <button class="text-button" id="help">Как подключить <svg class="icon"><use href="#arrow"/></svg></button>
         </section>
+        <button class="board-link panel" id="open-hospitals">
+          <svg class="icon"><use href="#building"/></svg>
+          <span>Больницы Турции<small>Адреса, телефоны и отделы кадров</small></span>
+          <svg class="icon"><use href="#arrow"/></svg>
+        </button>
         <button class="board-link panel" id="browse">
           <svg class="icon"><use href="#globe"/></svg>
           <span>Все сайты вакансий<small>Включая İşin Olsun и Tıp İlanları</small></span>
@@ -127,6 +142,58 @@
         </button>
       </aside>
     </div>
+    <section id="hospitals-section" aria-labelledby="hospital-heading" hidden>
+      <div class="hospital-banner">
+        <div>
+          <h1 id="hospital-heading">Больницы <span>Турции</span></h1>
+          <p>Выберите провинцию, чтобы найти клиники и контакты для трудоустройства.</p>
+        </div>
+        <img src="hospital.svg" alt="">
+      </div>
+      <div class="hospital-filters panel">
+        <label>Провинция
+          <select id="hospital-city" required><option value="">Выберите провинцию</option></select>
+          <svg class="icon"><use href="#down"/></svg>
+        </label>
+        <label>Район
+          <select id="hospital-district" disabled><option value="">Все районы</option></select>
+          <svg class="icon"><use href="#down"/></svg>
+        </label>
+        <label>Название или адрес
+          <input id="hospital-query" type="search" placeholder="Например, Acıbadem" maxlength="100" disabled>
+          <svg class="icon"><use href="#search"/></svg>
+        </label>
+        <label>Статус
+          <select id="hospital-status" disabled>
+            <option value="">Все организации</option>
+            <option value="new">Ещё не связался</option>
+            <option value="done">Уже связался</option>
+          </select>
+          <svg class="icon"><use href="#down"/></svg>
+        </label>
+      </div>
+      <div id="hospital-start" class="panel">
+        <h2>Популярные провинции</h2>
+        <div id="hospital-shortcuts"></div>
+      </div>
+      <div id="hospital-results" hidden>
+        <div class="hospital-summary">
+          <div>
+            <h2 id="hospital-place"></h2>
+            <p id="hospital-count" role="status"></p>
+          </div>
+          <label class="toggle"><input id="only-careers" type="checkbox">С контактами отдела кадров</label>
+          <button class="text-button" id="hospital-reset">Сбросить фильтры</button>
+        </div>
+        <p class="contact-note">Нажмите «+», если уже связались. Галочка сохраняется в этом браузере. Повторное нажатие снимает отметку.</p>
+        <div id="hospital-list"></div>
+        <button class="text-button" id="hospital-more" hidden>Показать ещё <svg class="icon"><use href="#down"/></svg></button>
+      </div>
+      <p class="credits">Источники · <a href="https://github.com/mahirkurt/TURSAKUR" target="_blank" rel="noopener noreferrer">TURSAKUR, июль 2025</a>,
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL), сайты медучреждений.
+        <a href="https://github.com/shadiyarmomyn/Shadii/blob/master/data/HOSPITALS.md" target="_blank" rel="noopener noreferrer">О данных</a>.
+        Перед отправкой резюме проверьте актуальность контактов на сайте организации.</p>
+    </section>
     <section id="sites-section" aria-labelledby="sites-heading" hidden>
       <h2 id="sites-heading">Сайты для поиска работы</h2>
       <p>Площадки откроются в новой вкладке. Для поиска используйте турецкое название должности.</p>
@@ -176,6 +243,66 @@
           <span><strong lang="tr">Secretcv</strong>Поиск вакансий и размещение резюме</span>
           <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
         </a>
+        <a href="https://www.elemanonline.com.tr/" target="_blank" rel="noopener noreferrer">
+          <span class="mark green" aria-hidden="true">EO</span>
+          <span><strong lang="tr">ElemanOnline</strong>Частные клиники и другие работодатели</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.isbul.net/" target="_blank" rel="noopener noreferrer">
+          <span class="mark purple" aria-hidden="true">İB</span>
+          <span><strong lang="tr">İşbul.net</strong>Поиск работы в турецких компаниях</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://tr.jooble.org/" target="_blank" rel="noopener noreferrer">
+          <span class="mark blue" aria-hidden="true">J</span>
+          <span><strong lang="tr">Jooble Türkiye</strong>Подборки с разных сайтов вакансий</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://kariyerkapisi.gov.tr/" target="_blank" rel="noopener noreferrer">
+          <span class="mark coral" aria-hidden="true">KK</span>
+          <span><strong lang="tr">Kariyer Kapısı</strong>Конкурсы на государственные должности</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://yhgm.saglik.gov.tr/" target="_blank" rel="noopener noreferrer">
+          <span class="mark green" aria-hidden="true">SB</span>
+          <span><strong lang="tr">Sağlık Bakanlığı</strong>Набор персонала и назначения Минздрава</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.ilan.gov.tr/" target="_blank" rel="noopener noreferrer">
+          <span class="mark blue" aria-hidden="true">İ</span>
+          <span><strong lang="tr">İlan.gov.tr</strong>Официальные объявления о приёме на работу</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.ttb.org.tr/" target="_blank" rel="noopener noreferrer">
+          <span class="mark coral" aria-hidden="true">T</span>
+          <span><strong lang="tr">Türk Tabipleri Birliği</strong>Союз врачей и региональные палаты</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.istanbultabip.org.tr/" target="_blank" rel="noopener noreferrer">
+          <span class="mark purple" aria-hidden="true">İT</span>
+          <span><strong lang="tr">İstanbul Tabip Odası</strong>Объявления врачебной палаты Стамбула</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.acibadem.com.tr/kurumsal-bilgiler/kariyer/" target="_blank" rel="noopener noreferrer">
+          <span class="mark blue" aria-hidden="true">A</span>
+          <span><strong lang="tr">Acıbadem</strong>Карьера в сети Acıbadem</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.medicana.com.tr/kurumsal/insan-kaynaklari" target="_blank" rel="noopener noreferrer">
+          <span class="mark purple" aria-hidden="true">M</span>
+          <span><strong lang="tr">Medicana</strong>Отдел кадров медицинской сети</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.florence.com.tr/insan-kaynaklari" target="_blank" rel="noopener noreferrer">
+          <span class="mark coral" aria-hidden="true">F</span>
+          <span><strong lang="tr">Florence Nightingale</strong>Работа в больницах и медцентрах сети</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
+        <a href="https://www.livhospital.com/basvuru-formu" target="_blank" rel="noopener noreferrer">
+          <span class="mark green" aria-hidden="true">L</span>
+          <span><strong lang="tr">Liv Hospital</strong>Форма заявки на работу</span>
+          <svg class="icon" aria-hidden="true"><use href="#out"/></svg>
+        </a>
       </div>
     </section>
     <noscript>Для поиска вакансий включите JavaScript.</noscript>
@@ -189,7 +316,7 @@
       <li>Получите ключ в <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">SerpApi</a> и проверьте лимит запросов.</li>
       <li>Сохраните ключ как секрет <code>SERPAPI_KEY</code> в настройках среды, затем перезапустите сервер. Для GitHub Pages следуйте инструкции в README.</li>
     </ol>
-    <p>Сервер запрашивает первую страницу по каждой из трёх специальностей при первом запуске и ежедневно в 08:00 по Стамбулу. Время запуска GitHub Actions может отличаться.</p>
+    <p>Сервер выполняет три поисковых запроса по площадкам и объявлениям работодателей при первом запуске и ежедневно в 08:00 по Стамбулу. Время запуска GitHub Actions может отличаться.</p>
   </dialog>
 </body>
 </html>

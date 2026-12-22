@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 from jobs import FeedError, ISTANBUL, WEB, snapshot
 
 CACHE = WEB / "jobs.json"
-ASSETS = {"index.html", "styles.css", "app.js", "istanbul.svg", "provinces.js", "icon.svg"}
+ASSETS = {"index.html", "styles.css", "app.js", "istanbul.svg", "provinces.js", "icon.svg",
+          "hospitals.js", "hospitals-data.js", "contacts.js", "hospital.svg"}
 
 
 def refresh(key):

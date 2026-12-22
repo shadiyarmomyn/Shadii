@@ -34,7 +34,7 @@ www.losante.com.tr www.medicalpalace.com.tr www.bolgehastanesi.com www.surppirgi
 www.eslemhospital.com www.mardinpark.com.tr www.melikgazihastanesi.com.tr
 www.kapadokyahastanesi.com.tr www.yuzyilhastanesi.com www.zilanhastanesi.com
 www.tinaztepe.com www.yediguntipmerkezi.com www.sultanhastanesi.com
-www.royalhastanesi.com.tr www.ozeltrakyahastanesi.com www.oksijensaglik.com
+www.royalhastanesi.com.tr www.ozeltrakyahastanesi.com
 www.merkezhastanesi.com.tr www.fransizlape.com www.gungorenhastanesi.com.tr
 www.izmircanhastanesi.com www.korfezhastanesi.com.tr www.konyahospital.com
 www.olimposhastanesi.com.tr www.ozelsevgihastanesi.com
@@ -123,7 +123,8 @@ def collect(page, host, data):
         clean = url._replace(query="", fragment="").geturl()
         path = url.path.strip("/")
         if target == "instagram.com" and re.fullmatch(r"[\w.]{3,45}", path):
-            data.setdefault("instagram", clean)
+            if not path.endswith((".com", ".com.tr")):
+                data.setdefault("instagram", clean)
         elif target in ("linkedin.com", "tr.linkedin.com") and re.fullmatch(r"company/[\w%-]+", path):
             data.setdefault("linkedin", clean)
         elif target == "facebook.com" and re.fullmatch(r"[\w.]{3,60}", path) and ".php" not in path:
@@ -160,6 +161,8 @@ def visit(host):
 
 if __name__ == "__main__":
     contacts = json.loads(OUTPUT.read_text().removeprefix(JS_PREFIX).strip().removesuffix(";")) if OUTPUT.exists() else {}
+    allowed = {host.removeprefix("www.") for host in SITES}
+    contacts = {name: row for name, row in contacts.items() if name in allowed}
     with ThreadPoolExecutor(max_workers=6) as pool:
         for host, row in zip(SITES, pool.map(visit, SITES)):
             if row:

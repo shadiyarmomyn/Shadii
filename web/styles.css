@@ -30,14 +30,38 @@ p { color: var(--muted) }
 .wrap { width: min(1160px, 92%); margin-inline: auto }
 header { background: white; border-bottom: 1px solid var(--line) }
 .top, nav, .time, .heading, .panel-title { display: flex; align-items: center }
-.top { height: 74px; gap: 64px }
+.top { height: 74px; gap: 16px }
 .brand { color: var(--ink); font-size: 25px; font-weight: 750; letter-spacing: -1.1px; gap: 0 }
 .brand img { margin-right: 10px }
 .brand span { color: var(--teal) }
-nav { height: 100%; gap: 32px }
-nav button { height: 100%; position: relative; font-weight: 600; color: var(--muted); font-size: 15px }
-nav [aria-pressed=true] { color: var(--teal) }
-nav [aria-pressed=true]::after { content: ""; position: absolute; bottom: -1px; width: 100%; height: 3px; background: var(--teal); border-radius: 4px }
+#navigation { position: relative; z-index: 5 }
+#menu, .mark-contact {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  background: white;
+  color: var(--ink);
+}
+#menu .icon, .mark-contact .icon { width: 22px; height: 22px; stroke-width: 2 }
+#menu:hover, #menu[aria-expanded=true], .mark-contact:hover { color: var(--teal); background: #eaf8f5; border-color: #92cfc3 }
+nav {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 0;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(270px,92vw);
+  gap: 3px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 14px 50px #1a464d22;
+  padding: 9px;
+}
+nav button { justify-content: flex-start; padding: 12px 14px; gap: 12px; border-radius: 10px; font-weight: 600; font-size: 15px }
+nav button:hover { background: #f3f8f9 }
+nav [aria-pressed=true] { color: var(--teal); background: #e5f7f1 }
 #count { background: #dff5f0; border-radius: 20px; padding: 1px 7px; font-size: 12px; color: var(--teal) }
 .time { margin-left: auto; gap: 9px; font-size: 14px; color: var(--muted) }
 .time time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink) }
@@ -384,28 +408,13 @@ dialog ol { padding-left: 22px }
 .mark.green { color: var(--teal); background: #def5ef }
 .mark.coral { color: #c84930; background: #ffefea }
 @media(max-width: 1060px) {
-  .top { gap: 24px }
-  nav { gap: 17px }
-  nav button { gap: 5px; font-size: 14px }
   .directory { grid-template-columns: repeat(2, minmax(0,1fr)) }
 }
-@media(max-width: 920px) {
-  .time { display: none }
-  .top { justify-content: space-between }
-}
-@media(max-width: 800px) {
-  .top { gap: 0; flex-wrap: wrap; height: auto; padding-top: 12px }
-  .time { display: flex }
-  nav { order: 3; width: 100%; height: 62px; justify-content: space-around }
-}
 @media(max-width: 660px) {
+  .top { gap: 10px; height: 65px }
   .directory { grid-template-columns: 1fr; gap: 12px }
   .directory a { padding: 17px }
   #sites-section { margin-top: 24px }
-  nav { gap: 2px; height: 65px }
-  nav button { font-size: clamp(12px, 3.45vw, 14px); flex-direction: column; gap: 3px; flex: 1 }
-  nav .long { display: none }
-  #count { position: absolute; top: 6px; left: calc(50% + 9px); font-size: 10px; padding: 1px 5px }
   .copy .published { font-size: 13px }
 }
 
@@ -473,4 +482,112 @@ dialog ol { padding-left: 22px }
   #filters .primary .icon { display: none }
   #filters .primary { padding-inline: 11px }
   #filters .keyword .icon { display: none }
+}
+
+/* Medical institutions */
+.hospital-banner {
+  background: linear-gradient(105deg,#e1f7f1,#d8f3ef);
+  border-radius: 21px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  overflow: hidden;
+  padding-left: 3.6%;
+}
+.hospital-banner div { padding-block: 25px }
+.hospital-banner h1 { font-size: clamp(28px,3.1vw,40px); margin-bottom: 8px }
+.hospital-banner p { max-width: 490px; color: #365c60 }
+.hospital-banner img { width: 39%; align-self: flex-end }
+.hospital-filters { display: grid; grid-template-columns: 1fr .9fr 1.2fr 1fr; gap: 16px; margin: 16px 0 25px; padding: 20px }
+.hospital-filters label { min-width: 0; position: relative; color: var(--muted); font-size: 13px }
+.hospital-filters .icon { position: absolute; bottom: 13px; right: 12px; pointer-events: none; width: 17px; height: 17px }
+.hospital-filters input, .hospital-filters select {
+  display: block;
+  width: 100%;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #d4e2e5;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  height: 44px;
+  padding: 0 32px 0 12px;
+  margin-top: 5px;
+}
+.hospital-filters :disabled { background: #f5f8fa; color: var(--muted); cursor: default; opacity: .8 }
+#hospital-start h2 { font-size: 20px }
+#hospital-shortcuts { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px }
+.hospital-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px }
+.hospital-summary > div { margin-right: auto }
+#hospital-count { font-size: 14px; margin-top: 4px }
+#hospital-reset { margin: 0 }
+.contact-note { font-size: 14px; margin: 12px 0 18px }
+#hospital-list { display: grid; gap: 12px }
+.hospital {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,.84fr) minmax(0,1.24fr) auto;
+  gap: 20px;
+  align-items: start;
+  padding: 21px;
+  overflow-wrap: anywhere;
+}
+.hospital-profile h3 { font-size: 18px; margin: 9px 0 0; line-height: 1.32 }
+.facility-kind { display: inline-block; font-size: 12px; font-weight: 600; color: #405963; background: #f0f5f6; border-radius: 6px; padding: 3px 8px }
+.facility-kind.private { color: #067366; background: #e2f6ef }
+.facility-kind.state { color: #2c5c94; background: #e7f1ff }
+.hospital .place, .contacted-label { display: flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600 }
+.hospital .place .icon { color: var(--teal); width: 17px; height: 17px }
+.hospital .street { margin-top: 5px; font-size: 14px }
+.hospital a { font-weight: 600; justify-content: flex-start; font-size: 14px; gap: 4px }
+.hospital a:hover, .credits a { text-decoration: underline; text-underline-offset: 3px }
+.hospital a .icon { height: 14px; width: 14px }
+.hospital a.direct-contact { display: inline; font-weight: 500; color: var(--ink) }
+.hospital .direct-contact .icon { margin: 0 6px -2px 0; color: var(--teal) }
+.hospital .map-link { margin-top: 9px }
+.hospital-contacts { display: grid; gap: 10px; min-width: 0 }
+.contact-group { display: flex; gap: 6px 15px; flex-wrap: wrap; align-items: baseline; min-width: 0 }
+.contact-group span { font-size: 12px; color: var(--muted); width: 100% }
+.contact-group.social a { font-size: 13px; color: #425f72; font-weight: 500 }
+.mark-contact { color: var(--teal); background: #f3fbf9; border-color: #b5dfd7 }
+.mark-contact[aria-pressed=true] { background: var(--teal); color: white; border-color: var(--teal) }
+.contacted-label { font-size: 13px; margin-top: 9px; color: var(--teal) }
+.contacted-label .icon { width: 15px; height: 15px }
+#hospital-more { padding: 10px 24px; margin: 15px auto; background: white; border: 1px solid var(--line); border-radius: 12px }
+.credits { margin-top: 26px; font-size: 13px }
+.credits a { display: inline }
+@media(max-width: 1000px) {
+  .hospital-filters { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .hospital-filters input, .hospital-filters select { font-size: 16px }
+  .hospital { grid-template-columns: 1fr 1.15fr auto; gap: 12px 20px }
+  .hospital-address { grid-row: 2 }
+  .hospital-contacts { grid-column: 2; grid-row: 1 / span 2 }
+  .mark-contact { grid-row: 1; grid-column: 3 }
+}
+@media(max-width: 660px) {
+  .hospital-banner { padding-left: 18px; position: relative }
+  .hospital-banner p { font-size: 14px; max-width: 62% }
+  .hospital-banner h1 { font-size: 26px }
+  .hospital-banner img { position: absolute; right: -6%; width: 52%; bottom: 0 }
+  .hospital-banner div { padding-block: 18px }
+  .hospital { padding: 16px; grid-template-columns: minmax(0,1fr) auto; gap: 12px }
+  .hospital-profile h3 { font-size: 17px }
+  .hospital-address, .hospital-contacts { grid-column: 1/-1; grid-row: auto }
+  .hospital-contacts { border-top: 1px solid var(--line); padding-top: 12px }
+  .hospital-filters { padding: 15px; gap: 11px }
+  .mark-contact { grid-column: 2 }
+  .contact-note { font-size: 13px }
+  .hospital .map-link { margin-top: 4px }
+  .contact-group { gap: 9px 14px }
+  .hospital-contacts { gap: 13px }
+}
+@media(max-width: 510px) {
+  .hospital-filters { grid-template-columns: 1fr }
+  .hospital-filters label:first-child { grid-column: 1/-1 }
+  .hospital-filters label:has(:disabled) { display: none }
+  #hospital-start { padding: 18px }
+}
+@media(max-width: 380px) {
+  .time { font-size: 0; gap: 2px }
+  .time time { font-size: 13px; margin-left: 5px }
 }

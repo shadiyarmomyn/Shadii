@@ -1,6 +1,8 @@
 """Fetch a daily, deduplicated snapshot of Turkish physician vacancies."""
+from collections import Counter
 import hashlib
 import json
+import logging
 import re
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
@@ -14,15 +16,41 @@ from places import PROVINCES, normalize, parse_place
 
 WEB = Path(__file__).resolve().parent / "web"
 ISTANBUL = timezone(timedelta(hours=3), "Europe/Istanbul")
-QUERIES = ("Pratisyen Hekim", "Ambulans Hekimi", "Acil Servis Hekimi")
+# Reserve space in Google's first page for smaller boards and direct recruitment.
+# Three searches per refresh, independent of the number of visitors.
+TERMS = ('("Pratisyen Hekim" OR "Ambulans Hekimi" OR "Acil Servis Hekimi" '
+         'OR "Acil Hekimi" OR "Pratisyen Doktor" OR "Ambulans Doktoru")')
+QUERIES = (
+    TERMS + " (site:kariyer.net/is-ilani/ OR site:yenibiris.com/is-ilani/)",
+    TERMS + " (site:isinolsun.com/is-ilani/ OR site:tipilan.com OR site:eleman.net/is-ilani/ "
+    "OR site:secretcv.com OR site:tr.linkedin.com/jobs/view/ OR site:tr.indeed.com/viewjob "
+    "OR site:elemanonline.com.tr OR site:isbul.net OR site:tr.jooble.org/jdp/)",
+    TERMS + ' ("aranıyor" OR "arıyoruz" OR "alınacaktır" OR "iş ilanı") '
+    '-site:kariyer.net -site:yenibiris.com -inurl:is-ilanlari',
+)
+# Only these exact sources and paths may receive server-side JobPosting requests.
 JOB_PATHS = {
-    "kariyer.net": "/is-ilani/",
-    "eleman.net": "/is-ilani/",
-    "yenibiris.com": "/is-ilani/",
-    "tr.linkedin.com": "/jobs/view/",
-    "tr.indeed.com": "/viewjob",
+    "kariyer.net": "/is-ilani/", "eleman.net": "/is-ilani/", "yenibiris.com": "/is-ilani/",
+    "tr.linkedin.com": "/jobs/view/", "linkedin.com": "/jobs/view/", "tr.indeed.com": "/viewjob",
+    "isinolsun.com": "/is-ilani/", "isbul.net": "/is-ilani/", "tr.jooble.org": "/jdp/",
+    "jobs.smartrecruiters.com": "/", "jobs.lever.co": "/", "jobs.ashbyhq.com": "/",
 }
-SITES = " OR ".join(f"site:{domain}{path}" for domain, path in JOB_PATHS.items())
+BOARD_PAGES = {
+    "secretcv.com": r"/[^/]+/[^/]+-is-ilan(?:lari|i)-\d+/?",
+    "elemanonline.com.tr": r"/[^/]+-i\d+(?:\.html)?/?",
+    "tipilan.com": r"/(?:ilan(?:lar)?/[^/]+|[^/]*(?:hekim|doktor|tabip)[^/]*)/?",
+    "iskur.gov.tr": r"/[^/]*[iI]lan[^/]+/[^/]+",
+    "iskurisilanlari.com": r"/[^/]*(?:hekim|doktor|tabip)[^/]+/?",
+}
+SOCIAL_PAGES = {
+    "instagram.com": r"/(?:[^/]+/)?(?:p|reel)/[\w-]+/?",
+    "facebook.com": r"/(?:groups/)?[^/]+/posts/[\w-]+/?",
+    "linkedin.com": r"/posts/[^/]+/?", "tr.linkedin.com": r"/posts/[^/]+/?",
+    "x.com": r"/[\w]+/status/\d+/?",
+}
+HIRING = re.compile(
+    r"\b(?:araniyor|aramaktayiz|ariyoruz|alinacaktir|alimi|alinacak|basvurular|istihdam edilecektir|"
+    r"ihtiyacimiz (?:vardir|var)|ekibimize katil|basvuru icin|is ilani)\b")
 
 
 MONTHS = {
@@ -210,34 +238,70 @@ def apply_posting(job, data):
     job["detailsSource"] = "listing"
 
 
+def listing_path(source, parsed, title, snippet):
+    """Return a listing identity and type, excluding search pages and employment guides."""
+    path = parsed.path
+    prefix = JOB_PATHS.get(source)
+    if not path.strip("/") or ".." in unquote(path) or "\\" in unquote(path):
+        return None
+    if source == "tr.indeed.com":
+        match = re.search(r"(?:^|&)jk=([a-zA-Z0-9]+)(?:&|$)", parsed.query)
+        return (path + "?jk=" + match[1], "board") if match and path == prefix else None
+    if prefix and path.startswith(prefix) and path[len(prefix):].strip("/"):
+        if prefix == "/" and path.strip("/").count("/") < 1:
+            return None
+        return path, "board"
+    if source in BOARD_PAGES and re.fullmatch(BOARD_PAGES[source], path, re.I):
+        return path, "board"
+    # Beyond the board allowlist, require a real call for applicants. These
+    # public results are links only. Never request their URLs from the server.
+    if not HIRING.search(normalize(title + " " + snippet)):
+        return None
+    if source in SOCIAL_PAGES and re.fullmatch(SOCIAL_PAGES[source], path):
+        return path, "social"
+    if source in JOB_PATHS or source in SOCIAL_PAGES or source in BOARD_PAGES:
+        return None
+    if not re.fullmatch(r"(?:[a-z0-9-]+\.)+(?:com\.tr|org\.tr|edu\.tr|gov\.tr|tr|com|org)", source):
+        return None
+    slug = normalize(unquote(path))
+    if re.search(r"\b(?:is ilanlari|ilanlar|kategori|etiket|category|tag|arama|search|maaslari|nedir)\b",
+                 normalize(title) + " " + slug):
+        return None
+    if (ROLE_WORDS.search(slug) and HIRING.search(normalize(title))
+            or re.search(r"\b(?:ilan|is ilani|jobs|kariyer|career|careers|basvuru|duyuru)\b", slug)
+            and ROLE_WORDS.search(normalize(title)) and len(slug.split()) > 1):
+        return path, "web"
+    return None
+
+
 def organic_job(row):
-    """Only link to individual listings on Turkish job boards."""
-    title = str(row.get("title") or "").strip()
-    role = classify(title)
+    """Convert an individual public listing to a card."""
+    title = postings.text(row.get("title"), 230)
+    snippet = postings.text(row.get("snippet"), 420)
     url = row.get("link")
-    if not role or not safe_url(url):
+    if not safe_url(url):
         return None
     parsed = urlsplit(url)
     source = parsed.hostname.removeprefix("www.")
-    prefix = JOB_PATHS.get(source)
-    if not prefix or not parsed.path.startswith(prefix) or parsed.netloc != parsed.hostname:
+    if parsed.netloc != parsed.hostname:
         return None
-    if source == "tr.indeed.com":
-        if parsed.path != prefix or not re.search(r"(?:^|&)jk=[a-zA-Z0-9]+", parsed.query):
-            return None
-    elif not parsed.path[len(prefix):].strip("/"):
+    listing = listing_path(source, parsed, title, snippet)
+    if not listing:
         return None
-
-    identity = source + parsed.path.rstrip("/")
-    if source == "tr.indeed.com":
-        identity += "?" + parsed.query
+    path, channel = listing
+    role = classify(title)
+    if not role and channel == "social" and not re.search(r"\b(hemsire|sofor|paramedik)\w*", normalize(title)):
+        role = classify(snippet)
+    if not role:
+        return None
+    identity = source + path.rstrip("/")
     job_id = hashlib.sha256(identity.encode()).hexdigest()[:20]
     match = ROLE_WORDS.search(title)
     position = re.sub(r"\(\s+", "(", match[0]) if match else POSITIONS[role]
     job = dict(id=job_id, role=role, title=title, location="Türkiye", source=source, url=url,
                position=position, **publication(row))
-    snippet = postings.text(row.get("snippet"), 420)
-    slug = unquote(parsed.path[len(prefix):])
+    job["channel"] = channel
+    slug = unquote(parsed.path.removeprefix(JOB_PATHS.get(source, "/")))
     parse_place(job, title, slug, snippet)
     company = postings.text(row.get("company_name")) or employer_from_title(title, slug)
     if company:
@@ -258,10 +322,7 @@ class FeedError(Exception):
 def search(query, key):
     # The dedicated Google Jobs engine rejects country tr. Search Turkish
     # listing URLs in Google's last-month index via the regular Search API.
-    terms = f'"{query}"'
-    if query == "Acil Servis Hekimi":
-        terms = f'({terms} OR "Acil Hekimi")'
-    params = urlencode(dict(engine="google", q=f"{terms} ({SITES})", gl="tr",
+    params = urlencode(dict(engine="google", q=query, gl="tr",
                             hl="tr", tbs="qdr:m", api_key=key))
     try:
         with urlopen("https://serpapi.com/search.json?" + params, timeout=25) as response:
@@ -310,11 +371,19 @@ def snapshot(key, *, include_details=False):
     if not key:
         raise FeedError("Set SERPAPI_KEY to enable the automatic feed")
     jobs = {}
-    for query in QUERIES:
-        for row in search(query, key):
+    for number, query in enumerate(QUERIES, 1):
+        rows = search(query, key)
+        counts = Counter()
+        for row in rows:
             job = organic_job(row)
             if job:
                 jobs.setdefault(job["id"], job)
+            if safe_url(row.get("link")):
+                domain = urlsplit(row["link"]).hostname.removeprefix("www.")
+                if re.fullmatch(r"[a-z0-9.-]{1,80}", domain):
+                    counts[domain] += 1
+        logging.getLogger(__name__).info("Search group %s returned %s organic results from %s", number,
+                                         len(rows), ", ".join(f"{k} ({v})" for k, v in counts.most_common()))
     if include_details and jobs:
         for job_id, data in postings.fetch_postings(jobs.values(), JOB_PATHS).items():
             try:

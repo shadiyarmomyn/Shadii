@@ -1,6 +1,6 @@
 """Optional browser checks. Start python3 app.py, then run python3 tests/browser_smoke.py.
 
-Requires Playwright for Python and Chromium. All vacancy data and links are mocked.
+Requires Playwright for Python and Chromium. Vacancies are mocked. Hospital records are loaded from the local snapshot.
 """
 from datetime import datetime, timezone
 from shutil import which
@@ -31,6 +31,23 @@ def check(browser, width):
     cards = page.locator("#list .card")
     links = cards.locator(".job")
 
+    def navigate(view):
+        page.click("#menu")
+        expect(page.locator("#sections")).to_be_visible()
+        page.click("#" + view)
+        expect(page.locator("#sections")).to_be_hidden()
+        expect(page.locator("#menu")).to_have_attribute("aria-expanded", "false")
+
+    expect(page.locator("#sections")).to_be_hidden()
+    page.focus("#menu")
+    page.keyboard.press("Enter")
+    expect(page.locator("#home")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.locator("#menu")).to_be_focused()
+    page.click("#menu")
+    page.click(".time")
+    expect(page.locator("#sections")).to_be_hidden()
+
     def open_job(job):
         link = cards.filter(has_text=job["title"]).locator(".job")
         with page.expect_popup() as popup:
@@ -51,12 +68,12 @@ def check(browser, width):
 
     open_job(first)
     page.reload()
-    page.click("#favorites")
+    navigate("favorites")
     expect(links).to_have_count(1)
     expect(links).to_contain_text("Уже просмотрено")
-    page.click("#home")
+    navigate("home")
     open_job(second)
-    page.click("#history")
+    navigate("history")
     expect(links).to_have_count(2)
     expect(links.first).to_have_attribute("href", second["url"])
     expect(cards.locator(".viewed-at")).to_have_count(2)
@@ -67,7 +84,7 @@ def check(browser, width):
     # A subsequent refresh may no longer include previously opened jobs.
     feed["jobs"] = []
     page.reload()
-    page.click("#history")
+    navigate("history")
     expect(links).to_have_count(2)
     page.once("dialog", lambda dialog: dialog.dismiss())
     page.click("#clear-history")
@@ -76,10 +93,10 @@ def check(browser, width):
     page.click("#clear-history")
     expect(links).to_have_count(0)
     page.reload()
-    page.click("#favorites")
+    navigate("favorites")
     expect(links).to_have_count(1)
     expect(links).to_contain_text("Открыть вакансию")
-    page.click("#sites")
+    navigate("sites")
     directory = page.locator("#sites-section")
     expect(directory).to_be_visible()
     expect(directory.locator("a").filter(has_text="Tıp İlanları")).to_have_attribute("href", "https://tipilan.com/")
@@ -100,7 +117,7 @@ def check(browser, width):
              excerpt="<b>example</b>", hrUrl="javascript:alert(1)", phone="123", email="bad"),
     ]
     page.reload()
-    page.click("#home")
+    navigate("home")
     expect(links).to_have_count(3)
 
     def check_order(sort, expected):
@@ -138,13 +155,58 @@ def check(browser, width):
     expect(cards).to_have_count(0)
     page.click("#reset")
     expect(cards).to_have_count(3)
-    page.click("#history")
+    navigate("history")
     expect(links).to_have_count(1)
-    page.click("#favorites")
+    navigate("favorites")
     expect(cards.locator(".company")).to_have_text("Örnek Hastanesi")
+    navigate("hospitals")
+    hospitals = page.locator("#hospital-list .hospital")
+    expect(page.locator("#hospital-city option")).to_have_count(82)
+    expect(hospitals).to_have_count(0)
+    expect(page.locator("#hospital-district")).to_be_disabled()
+    page.select_option("#hospital-city", "İstanbul")
+    expect(hospitals).to_have_count(24)
+    page.click("#hospital-more")
+    expect(hospitals).to_have_count(48)
+    page.select_option("#hospital-district", "Şişli")
+    page.fill("#hospital-query", "kolan")
+    expect(hospitals).to_have_count(1)
+    expect(hospitals.locator(".street")).to_contain_text("Darülaceze")
+    for link in ("a.careers", "a.hospital-site", "a[href^='mailto:']", "a[href^='tel:']", ".social a"):
+        expect(hospitals.locator(link).first).to_be_visible()
+    expect(hospitals.locator(".map-link")).to_have_attribute("target", "_blank")
+    expect(hospitals.locator(".mark-contact")).to_have_attribute("aria-pressed", "false")
+    hospitals.locator(".mark-contact").click()
+    expect(hospitals.locator(".mark-contact")).to_have_attribute("aria-pressed", "true")
+    expect(hospitals.locator(".contacted-label")).to_have_text("Уже связался")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.reload()
+    expect(page.locator("#hospital-city")).to_have_value("İstanbul")
+    page.select_option("#hospital-status", "done")
+    expect(hospitals).to_have_count(1)
+    expect(hospitals.locator("h3")).to_contain_text("Kolan")
+    page.check("#only-careers")
+    hospitals.locator(".mark-contact").click()
+    expect(hospitals).to_have_count(0)
+    page.select_option("#hospital-status", "new")
+    expect(hospitals.first.locator(".mark-contact")).to_have_attribute("aria-pressed", "false")
+    page.select_option("#hospital-city", "Ankara")
+    expect(page.locator("#hospital-district")).to_have_value("")
+    expect(page.locator("#only-careers")).not_to_be_checked()
+    expect(hospitals.first.locator(".place")).to_contain_text("Ankara")
+    page.select_option("#hospital-city", "")
+    expect(page.locator("#hospital-results")).to_be_hidden()
+    page.click("#hospital-shortcuts button:first-child")
+    expect(page.locator("#hospital-city")).to_have_value("İstanbul")
+    page.select_option("#hospital-status", "done")
+    expect(hospitals).to_have_count(0)
+    navigate("history")
+    expect(links).to_have_count(1)
+    navigate("home")
+    expect(page.locator("#links .tipilan").first).to_have_attribute("target", "_blank")
     assert not errors, errors
     context.close()
-    print(f"Card details, sorting, filters, history, dates, bookmarks and sites passed at {width}px")
+    print(f"Card details, sorting, filters, history, dates, bookmarks, sites and hospitals passed at {width}px")
 
 
 if __name__ == "__main__":

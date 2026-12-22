@@ -239,14 +239,8 @@ const hospitalContacts = {
     "phone": "4447044"
   },
   "melikgazihastanesi.com.tr": {
-    "instagram": "https://www.instagram.com/melikgazihastanesi.com.tr/",
     "linkedin": "https://www.linkedin.com/company/melikgazisalk/",
     "phone": "4441038"
-  },
-  "oksijensaglik.com": {
-    "email": "info@oksijensaglik.com",
-    "instagram": "https://www.instagram.com/hem.rasitcanerkol",
-    "linkedin": "https://www.linkedin.com/company/oksi%CC%87jensaglik/"
   },
   "olimposhastanesi.com.tr": {
     "facebook": "https://www.facebook.com/OzelOlimposHastanesi/",

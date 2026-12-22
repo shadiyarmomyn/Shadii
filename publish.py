@@ -24,6 +24,8 @@ def build(key, *, allow_manual=False):
         print(f"::notice::Google Search: {len(data['jobs'])} vacancies after filtering "
               f"(general: {counts['general']}, ambulance: {counts['ambulance']}, "
               f"emergency: {counts['emergency']})")
+        sources = Counter(job.get("source", "") for job in data["jobs"])
+        print("::notice::Sources: " + ", ".join(f"{name} ({n})" for name, n in sources.most_common()))
         dates = Counter(job.get("dateKind", "unknown") for job in data["jobs"])
         print(f"::notice::Listing dates: {dates['posted']} posted, {dates['search']} search, "
               f"{dates['approx']} approximate, {dates['unknown']} unknown")
@@ -36,10 +38,11 @@ def build(key, *, allow_manual=False):
 
 if __name__ == "__main__":
     if os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
-        logger = logging.getLogger("postings")
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("::notice::%(message)s"))
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
+        for name in ("postings", "jobs"):
+            logger = logging.getLogger(name)
+            logger.addHandler(handler)
+            logger.setLevel(logging.INFO)
     raise SystemExit(build(os.getenv("SERPAPI_KEY", "").strip(),
                            allow_manual=os.getenv("ALLOW_MANUAL") == "true"))

@@ -42,7 +42,10 @@ function storeItems(key, items) {
 let saved = readItems(savedKey);
 let viewed = readItems(historyKey);
 let feed = {state: "loading", jobs: []};
-let view = "home";
+function currentView() {
+  return ["favorites", "history", "sites", "hospitals"].find(name => location.hash === "#" + name) || "home";
+}
+let view = currentView();
 let city = "", role = "", keyword = "";
 
 window.addEventListener("storage", event => {
@@ -81,12 +84,17 @@ function external(label, url, style) {
 function searchLinks(title, place) {
   const query = encodeURIComponent(title);
   const location = encodeURIComponent(place || "Türkiye");
+  const google = scope => "https://www.google.com/search?q=" +
+    encodeURIComponent([scope, title, place, "iş ilanı"].filter(Boolean).join(" ")) + "&gl=tr&hl=tr&tbs=qdr:m";
   return [
     external("Kariyer.net", "https://www.kariyer.net/is-ilanlari?kw=" +
       encodeURIComponent([title, place].filter(Boolean).join(" ")), "kariyer"),
     external("Indeed", "https://tr.indeed.com/jobs?q=" + query + "&l=" + location, "indeed"),
     external("LinkedIn", "https://www.linkedin.com/jobs/search/?keywords=" + query +
       "&location=" + location, "linkedin"),
+    external("İşin Olsun", google("site:isinolsun.com"), "isinolsun"),
+    external("Tıp İlanları", google("site:tipilan.com"), "tipilan"),
+    external("По всей сети", google(""), "web-search"),
   ];
 }
 
@@ -118,7 +126,10 @@ const dayFormat = new Intl.DateTimeFormat("ru-RU", {
 });
 const boardNames = {
   "kariyer.net": "Kariyer.net", "eleman.net": "Eleman.net", "yenibiris.com": "Yenibiriş",
-  "tr.indeed.com": "Indeed", "tr.linkedin.com": "LinkedIn",
+  "tr.indeed.com": "Indeed", "tr.linkedin.com": "LinkedIn", "linkedin.com": "LinkedIn",
+  "isinolsun.com": "İşin Olsun", "tipilan.com": "Tıp İlanları", "secretcv.com": "Secretcv",
+  "elemanonline.com.tr": "ElemanOnline", "isbul.net": "İşbul.net", "tr.jooble.org": "Jooble",
+  "instagram.com": "Instagram", "facebook.com": "Facebook",
 };
 const boardName = site => Object.hasOwn(boardNames, site) ? boardNames[site] : site;
 const cityName = item => item.location === "Türkiye" ? "" : item.location;
@@ -214,6 +225,9 @@ function detailsPanel(item) {
   }
   if (item.title && item.position && item.title !== item.position) {
     panel.append(node("h4", "", "Заголовок в источнике"), node("p", "original", item.title));
+  }
+  if (item.channel === "social" || item.channel === "web") {
+    panel.append(node("p", "", "Объявление из открытого поиска. Перед отправкой документов проверьте работодателя на официальном сайте."));
   }
   panel.append(node("h4", "", "Контакты для отклика"));
   const contacts = contactLinks(item);
@@ -380,7 +394,12 @@ function render() {
   byId("search-section").hidden = !home;
   byId("quick").hidden = !home;
   byId("sites-section").hidden = view !== "sites";
-  byId("content").hidden = view === "sites";
+  byId("hospitals-section").hidden = view !== "hospitals";
+  byId("content").hidden = view === "sites" || view === "hospitals";
+  if (view === "hospitals") {
+    hospitalDirectory.open();
+    return;
+  }
   byId("clear-history").hidden = view !== "history" || !viewed.length;
   const filtered = role || city || keyword || byId("source").value || byId("unseen").checked;
   byId("reset").hidden = !filtered;
@@ -439,7 +458,29 @@ function render() {
   }
 }
 
+const menu = byId("menu");
+const sections = byId("sections");
+
+function toggleMenu(open, focus = false) {
+  sections.hidden = !open;
+  menu.setAttribute("aria-expanded", open);
+  menu.querySelector("use").setAttribute("href", open ? "#close" : "#menu-icon");
+  if (focus) (open ? byId(view) : menu).focus({preventScroll: true});
+}
+
+menu.onclick = event => toggleMenu(sections.hidden, !event.detail);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !sections.hidden) toggleMenu(false, true);
+});
+for (const type of ["click", "focusin"]) {
+  document.addEventListener(type, event => {
+    if (!sections.hidden && !byId("navigation").contains(event.target)) toggleMenu(false);
+  });
+}
+
 function showView(value) {
+  if (value !== currentView()) location.hash = value;
+  toggleMenu(false, sections.contains(document.activeElement));
   view = value;
   render();
   window.scrollTo(0, 0);
@@ -473,6 +514,10 @@ byId("sort").onchange = () => {
   render();
 };
 byId("browse").onclick = () => showView("sites");
+byId("open-hospitals").onclick = () => showView("hospitals");
+window.addEventListener("hashchange", () => {
+  if (view !== currentView()) showView(currentView());
+});
 byId("reset").onclick = () => {
   byId("filters").reset();
   byId("source").value = "";
@@ -530,6 +575,7 @@ async function loadFeed() {
   setTimeout(loadFeed, feed.state === "loading" ? 4000 : 60000);
 }
 
+const hospitalDirectory = createHospitalDirectory();
 for (const place of provinces) byId("city").add(new Option(place, place));
 feedOptions();
 if (window.location.protocol === "file:") {

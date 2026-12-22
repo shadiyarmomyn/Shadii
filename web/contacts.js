@@ -5,6 +5,13 @@ const hospitalContacts = {
     "instagram": "https://www.instagram.com/acibademsaglik/",
     "linkedin": "https://www.linkedin.com/company/acibadem-healthcare-group/"
   },
+  "algomed.com.tr": {
+    "email": "info@algomed.com.tr",
+    "facebook": "https://www.facebook.com/ozelalgomedhastanesi/",
+    "hrUrl": "https://algomed.com.tr/kariyer",
+    "instagram": "https://www.instagram.com/ozelalgomedhastanesi",
+    "phone": "+903223330099"
+  },
   "amerikanhastanesi.org": {
     "email": "info@amerikanhastanesi.org",
     "facebook": "https://www.facebook.com/AmerikanHastanesi/",
@@ -14,6 +21,7 @@ const hospitalContacts = {
     "phone": "4443777"
   },
   "anadolusaglik.org": {
+    "email": "info@anadolusaglik.org",
     "facebook": "https://www.facebook.com/AnadoluSaglikMerkezi",
     "hrUrl": "https://www.anadolusaglik.org/kariyer",
     "instagram": "https://instagram.com/anadolusaglik",
@@ -52,16 +60,42 @@ const hospitalContacts = {
     "linkedin": "https://tr.linkedin.com/company/buyuk-anadolu-saglik-grubu",
     "phone": "4443703"
   },
+  "central.com.tr": {
+    "email": "info@central.com.tr",
+    "facebook": "https://www.facebook.com/centralhospitalturkey/",
+    "hrUrl": "https://www.central.com.tr/kurumsal/kariyer",
+    "instagram": "https://www.instagram.com/centraltr/",
+    "linkedin": "https://www.linkedin.com/company/istanbul-central-hospital/",
+    "phone": "4447799"
+  },
   "cevrehastanesi.com.tr": {
     "facebook": "https://www.facebook.com/cevre.hastanesi",
+    "hrEmail": "ik@cevrehastanesi.com.tr",
     "hrUrl": "https://www.cevrehastanesi.com.tr/insan-kaynaklari",
     "instagram": "https://www.instagram.com/cevrehastanesitr/",
     "phone": "4442593"
+  },
+  "diyarlifehastanesi.com.tr": {
+    "email": "bilgi@diyarlifehastanesi.com.tr",
+    "hrUrl": "https://diyarlifehastanesi.com.tr/kariyer/",
+    "instagram": "https://www.instagram.com/diyarlifehastanesi/",
+    "phone": "+904122292005"
+  },
+  "dunyamhastanesi.com": {
+    "email": "info@dunyamhastanesi.com",
+    "facebook": "https://facebook.com/dunyamhastanesi",
+    "instagram": "https://instagram.com/dunyamhastanesi_",
+    "phone": "+903522077777"
   },
   "emseyhospital.com.tr": {
     "hrUrl": "https://www.emseyhospital.com.tr/kurumsal/insan-kaynaklari",
     "instagram": "https://www.instagram.com/emseyhospitaltr/",
     "phone": "4442599"
+  },
+  "erciyeshastanesi.com.tr": {
+    "email": "info@erciyeshastanesi.com.tr",
+    "facebook": "https://www.facebook.com/ozelerciyeshastanesi",
+    "instagram": "https://www.instagram.com/ozelerciyeshastanesi/"
   },
   "ersoyhastanesi.com.tr": {
     "facebook": "https://www.facebook.com/ErsoySaglikGrubu",
@@ -95,6 +129,12 @@ const hospitalContacts = {
     "instagram": "https://www.instagram.com/gazihastanesi/",
     "phone": "4441207"
   },
+  "genesishospital.com.tr": {
+    "facebook": "https://www.facebook.com/OzelGenesis/",
+    "hrUrl": "https://www.genesishospital.com.tr/kariyer",
+    "instagram": "https://www.instagram.com/ozelgenesis/",
+    "phone": "4443823"
+  },
   "guven.com.tr": {
     "facebook": "https://www.facebook.com/guvenhastanesi",
     "hrUrl": "https://www.guven.com.tr/insan-kaynaklari",
@@ -102,9 +142,26 @@ const hospitalContacts = {
     "linkedin": "https://www.linkedin.com/company/ankara-guven-hospital/",
     "phone": "4449494"
   },
+  "irmethospital.com": {
+    "facebook": "https://www.facebook.com/irmethospital",
+    "hrUrl": "https://irmethospital.com/insan-kaynaklari",
+    "instagram": "https://www.instagram.com/irmethospital",
+    "phone": "+902827254444"
+  },
   "kapadokyahastanesi.com.tr": {
     "hrUrl": "https://www.kapadokyahastanesi.com.tr/insan-kaynaklari",
     "phone": "+903842121550"
+  },
+  "karatashastanesi.com": {
+    "email": "info@karatashastanesi.com",
+    "facebook": "https://www.facebook.com/KaratasHastanesi",
+    "instagram": "https://www.instagram.com/karatashastanesi/",
+    "linkedin": "https://www.linkedin.com/company/karatas/",
+    "phone": "+902324414170"
+  },
+  "kesanhastanesi.com": {
+    "email": "info@kesanhastanesi.com",
+    "instagram": "https://www.instagram.com/ozelkesanhastanesi/"
   },
   "kizilaysaglik.com.tr": {
     "facebook": "https://www.facebook.com/kizilaysaglikgrubu",
@@ -114,9 +171,16 @@ const hospitalContacts = {
   },
   "kolanhastanesi.com.tr": {
     "facebook": "https://www.facebook.com/kolanhospitalgroup",
+    "hrEmail": "isealim@kolanhastanesi.com.tr",
     "hrUrl": "https://kolanhastanesi.com.tr/insan-kaynaklari/",
     "instagram": "https://www.instagram.com/kolanhospitalgroup",
     "linkedin": "https://www.linkedin.com/company/kolan-hospital-group"
+  },
+  "kuh.ku.edu.tr": {
+    "facebook": "https://www.facebook.com/KocUniversitesiHastanesi",
+    "hrUrl": "https://www.kuh.ku.edu.tr/insan-kaynaklari",
+    "instagram": "https://www.instagram.com/kocuniversitesihastanesi/",
+    "phone": "+908502508250"
   },
   "livhospital.com": {
     "facebook": "https://www.facebook.com/LivHospital/",
@@ -139,6 +203,7 @@ const hospitalContacts = {
     "phone": "4443650"
   },
   "medicabil.com": {
+    "email": "info@medicabil.com",
     "facebook": "https://www.facebook.com/Medicabil",
     "hrUrl": "https://www.medicabil.com/tr/kurumsal/insan-kaynaklari",
     "instagram": "https://www.instagram.com/medicabil/",
@@ -148,11 +213,23 @@ const hospitalContacts = {
     "phone": "+902125347716"
   },
   "medicana.com.tr": {
+    "email": "info@medicana.com.tr",
     "facebook": "https://www.facebook.com/medicanasaglik",
     "hrUrl": "https://www.medicana.com.tr/kurumsal/insan-kaynaklari",
     "instagram": "https://www.instagram.com/medicanasaglik/",
     "linkedin": "https://tr.linkedin.com/company/medicanasaglik",
     "phone": "4446334"
+  },
+  "medient.com.tr": {
+    "facebook": "https://www.facebook.com/MedientKBB/",
+    "hrUrl": "https://www.medient.com.tr/insan-kaynaklari/",
+    "instagram": "https://www.instagram.com/MedientKBB/",
+    "phone": "+908504507194"
+  },
+  "medihaus.com.tr": {
+    "facebook": "https://www.facebook.com/medihauscerrahi",
+    "instagram": "https://www.instagram.com/medihauscerrahi/",
+    "phone": "4445748"
   },
   "medipol.com.tr": {
     "facebook": "https://www.facebook.com/MedipolSaglik",
@@ -176,18 +253,35 @@ const hospitalContacts = {
     "instagram": "https://instagram.com/olimposhastanesi/",
     "phone": "+902422280909"
   },
+  "ozelkemalbayindir.com": {
+    "email": "info@ozelkemalbayindir.com",
+    "facebook": "https://www.facebook.com/ozelkemalbayindir",
+    "hrUrl": "https://www.ozelkemalbayindir.com/kariyer",
+    "instagram": "https://www.instagram.com/ozelkemalbayindir",
+    "phone": "+903423602727"
+  },
   "parkhayat.com": {
+    "email": "info@parkhayat.com",
     "facebook": "https://www.facebook.com/ParkHayatSG",
     "hrUrl": "https://parkhayat.com/tr/sayfa/insan-kaynaklari-politikamiz/",
     "instagram": "https://www.instagram.com/ParkHayatSG/",
     "phone": "4444003"
   },
   "surppirgic.com": {
+    "email": "info@surppirgic.com",
     "facebook": "https://www.facebook.com/SurpPirgic",
     "hrUrl": "https://www.surppirgic.com/tr/is-basvuru-formu.html",
     "instagram": "https://www.instagram.com/surppirgic/",
     "linkedin": "https://www.linkedin.com/company/yedikule-surp-pırgiç-ermeni-hastanesi",
     "phone": "+908508115052"
+  },
+  "umithastanesi.com.tr": {
+    "email": "bilgi@umithastanesi.com.tr",
+    "facebook": "https://www.facebook.com/umithastanesi",
+    "hrUrl": "https://umithastanesi.com.tr/human",
+    "instagram": "https://instagram.com/eskisehirozelumithastaneleri/",
+    "linkedin": "https://linkedin.com/company/%C3%B6zel-%C3%BCmit-hastaneleri/",
+    "phone": "+902223350335"
   },
   "venividigoz.com": {
     "facebook": "https://www.facebook.com/venividigoz",

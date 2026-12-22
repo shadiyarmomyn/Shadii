@@ -12,7 +12,8 @@ from urllib.request import build_opener
 from places import normalize
 from postings import AGENT, MAX_BYTES, NoRedirect, policy_for, read_public
 
-OUTPUT = Path(__file__).parent / "data" / "contacts.json"
+OUTPUT = Path(__file__).parent / "web" / "contacts.js"
+JS_PREFIX = "const hospitalContacts = "
 # Only these sites are requested, never arbitrary URLs from maps or search results.
 SITES = """
 www.acibadem.com.tr www.medicalpark.com.tr www.memorial.com.tr www.medicana.com.tr
@@ -37,6 +38,22 @@ www.royalhastanesi.com.tr www.ozeltrakyahastanesi.com www.oksijensaglik.com
 www.merkezhastanesi.com.tr www.fransizlape.com www.gungorenhastanesi.com.tr
 www.izmircanhastanesi.com www.korfezhastanesi.com.tr www.konyahospital.com
 www.olimposhastanesi.com.tr www.ozelsevgihastanesi.com
+www.versahastanesi.com.tr www.selcuklu.com.tr
+www.bilgihastanesi.com.tr www.bilgihospital.com.tr www.camlikhastanesi.com.tr www.central.com.tr
+www.corumozelhastanesi.com.tr www.dunyamhastanesi.com www.erciyeshastanesi.com.tr
+www.eryamanhastanesi.com.tr www.etilerhastanesi.com.tr www.genesishospital.com.tr
+www.karatashastanesi.com www.kesanhastanesi.com www.levelhospital.com www.lotushastanesi.com
+www.medient.com.tr www.medihaus.com.tr www.musagulhastanesi.com.tr www.ozelkemalbayindir.com
+www.pendikhospital.com.tr www.richhospital.com.tr www.termessoshastanesi.com
+algomed.com.tr atlastip.com.tr balathastanesi.com.tr bigacan.com.tr centralhospital.com
+denipolhastanesi.com diyarlifehastanesi.com.tr irmethospital.com moodisthastanesi.com
+optimedhastanesi.com umithastanesi.com.tr www.kuh.ku.edu.tr
+ankaraeah.saglik.gov.tr ankarasehir.saglik.gov.tr etliksehir.saglik.gov.tr
+suleymanyalcinsh.saglik.gov.tr gopeah.saglik.gov.tr siyamiersekeah.saglik.gov.tr
+umraniyeah.saglik.gov.tr istanbuleah.saglik.gov.tr fsmeah.saglik.gov.tr
+camsakurasehir.saglik.gov.tr taksimeah.saglik.gov.tr silivridh.saglik.gov.tr
+pendikdh.saglik.gov.tr tuzladh.saglik.gov.tr uskudardh.saglik.gov.tr
+alsancakdh.saglik.gov.tr behcetuzch.saglik.gov.tr
 """.split()
 CAREERS = re.compile(r'\b(insan kaynaklari|insan kaynaklarimiz|is basvuru\w*|kariyer|careers|ik)\b')
 MAILBOXES = {
@@ -70,6 +87,13 @@ def collect(page, host, data):
     domain = host.removeprefix("www.")
     parser = Links()
     parser.feed(page)
+    # Accept role mailboxes on the hospital domain, including plain text on careers pages.
+    for address in re.findall(r"(?<![\w.+-])([a-z]+@[a-z\d.-]+)", page, re.I):
+        user, server = address.lower().split("@")
+        if server.rstrip(".") == domain:
+            for field, names in MAILBOXES.items():
+                if user in names:
+                    data.setdefault(field, user + "@" + domain)
     for raw, label in parser.links:
         raw = raw.strip()
         if not raw or raw.startswith("#"):
@@ -135,10 +159,10 @@ def visit(host):
 
 
 if __name__ == "__main__":
-    contacts = json.loads(OUTPUT.read_text()) if OUTPUT.exists() else {}
+    contacts = json.loads(OUTPUT.read_text().removeprefix(JS_PREFIX).strip().removesuffix(";")) if OUTPUT.exists() else {}
     with ThreadPoolExecutor(max_workers=6) as pool:
         for host, row in zip(SITES, pool.map(visit, SITES)):
             if row:
                 contacts[host.removeprefix("www.")] = row
-    OUTPUT.write_text(json.dumps(contacts, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
+    OUTPUT.write_text(JS_PREFIX + json.dumps(contacts, indent=2, ensure_ascii=False, sort_keys=True) + ";\n")
     print(f"::notice::Public contact data available for {len(contacts)} institutional websites")

@@ -1,4 +1,4 @@
-{
+const hospitalContacts = {
   "acibadem.com.tr": {
     "facebook": "https://www.facebook.com/acibademsaglik",
     "hrUrl": "https://www.acibadem.com.tr/kurumsal-bilgiler/kariyer/",
@@ -202,4 +202,4 @@
   "zilanhastanesi.com": {
     "phone": "+904882133300"
   }
-}
+};

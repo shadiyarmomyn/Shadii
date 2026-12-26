@@ -1,11 +1,12 @@
-"""Offline tests for the vacancy feed and daily refresh."""
+"""Offline tests for the vacancy feed and manual refresh."""
 import io
 import json
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
+from http.client import HTTPConnection
+from threading import Thread
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
@@ -117,26 +118,61 @@ class SearchTests(unittest.TestCase):
 
 
 class RefreshTests(unittest.TestCase):
-    def test_daily_boundary_in_istanbul(self):
-        target = datetime(2026, 1, 1, 8, tzinfo=jobs.ISTANBUL)
-        self.assertEqual(app.last_run_time(target - timedelta(seconds=1)), target - timedelta(days=1))
-        self.assertEqual(app.last_run_time(target), target)
-        self.assertEqual(app.last_run_time(target + timedelta(hours=12)), target)
+    def start_server(self, key="test-key"):
+        previous = dict(updatedAt="2026-01-15T11:00:00+03:00", jobs=[{"id": "old"}])
+        with patch("app.cached", return_value=previous):
+            self.server = app.VacancyServer(("127.0.0.1", 0), key)
+        thread = Thread(target=self.server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)
+        thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def request(self, method="GET", path="/jobs.json", headers=None):
+        connection = HTTPConnection(*self.server.server_address, timeout=2)
+        try:
+            connection.request(method, path, headers=headers or {})
+            response = connection.getresponse()
+            return response.status, response.read()
+        finally:
+            connection.close()
 
     @patch("app.refresh")
-    @patch("app.time.sleep", side_effect=[None, None, StopIteration])
-    @patch("app.datetime", wraps=datetime)
-    def test_scheduler_uses_cached_feed_until_next_daily_refresh(self, clock, sleep, refresh):
-        target = datetime(2026, 1, 2, 8, tzinfo=jobs.ISTANBUL)
-        previous = (target - timedelta(days=1)).isoformat()
-        server = SimpleNamespace(feed={"updatedAt": previous, "jobs": []})
-        clock.now.side_effect = [target - timedelta(seconds=30), target, target + timedelta(seconds=30)]
-        refresh.return_value = {"updatedAt": target.isoformat(), "jobs": [], "state": "ready"}
-        with self.assertRaises(StopIteration):
-            app.scheduler(server, "test-key")
-        self.assertEqual(sleep.call_count, 3)
+    def test_open_and_reload_do_not_search(self, refresh):
+        self.start_server()
+        for path in ("/", "/jobs.json", "/jobs.json?check=1", "/refresh.js"):
+            self.assertEqual(self.request(path=path)[0], 200)
+        self.assertEqual(self.request(path="/refresh")[0], 404)
+        refresh.assert_not_called()
+        refresh.return_value = dict(state="ready", updatedAt="2026-01-16T10:00:00+03:00", jobs=[])
+        status, data = self.request("POST", "/refresh", {"X-HekimBul-Refresh": "1"})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data), refresh.return_value)
+        self.assertEqual(self.request()[1], data)
+        self.assertNotIn(b"test-key", data)
         refresh.assert_called_once_with("test-key")
-        self.assertEqual(server.feed, refresh.return_value)
+
+    @patch("app.refresh", side_effect=jobs.FeedError("search failed"))
+    def test_concurrent_cross_origin_and_failed_requests_do_not_replace_the_list(self, refresh):
+        self.start_server()
+        old = self.request()[1]
+        headers = {"X-HekimBul-Refresh": "1"}
+        self.assertEqual(self.request("POST", "/refresh")[0], 403)
+        self.assertEqual(self.request("POST", "/refresh", dict(headers, Origin="https://elsewhere.test"))[0], 403)
+        with self.server.refresh_lock:
+            self.assertEqual(self.request("POST", "/refresh", headers)[0], 409)
+            self.assertEqual(self.request()[1], old)
+        refresh.assert_not_called()
+        with self.assertLogs(level="ERROR"):
+            status, data = self.request("POST", "/refresh", headers)
+        self.assertEqual(status, 502)
+        self.assertNotIn(b"test-key", data)
+        self.assertEqual(self.request()[1], old)
+
+    @patch("app.refresh")
+    def test_no_key_cannot_spend_quota(self, refresh):
+        self.start_server("")
+        self.assertEqual(self.request("POST", "/refresh", {"X-HekimBul-Refresh": "1"})[0], 503)
+        refresh.assert_not_called()
 
     @patch("postings.fetch_postings", return_value={})
     @patch("jobs.search")

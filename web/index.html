@@ -11,10 +11,12 @@
   <script src="provinces.js" defer></script>
   <script src="contacts.js" defer></script>
   <script src="hospitals.js" defer></script>
+  <script src="refresh.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M4.6 9a8 8 0 0 1 13.5-2.3L20 10m-.6 5a8 8 0 0 1-13.5 2.3L4 14"/></symbol>
     <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 5.5h18M3 12h18M3 18.5h18"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
     <symbol id="sort-icon" viewBox="0 0 24 24"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4"/></symbol>
@@ -88,7 +90,10 @@
     <div class="columns" id="content">
       <div id="results">
         <div class="heading">
-          <div class="result-title"><h2 id="heading">Поиск на сайтах</h2><span id="total" hidden></span></div>
+          <div class="result-title"><h2 id="heading">Вакансии</h2><span id="total" hidden></span></div>
+          <button type="button" id="refresh" disabled aria-busy="false">
+            <svg class="icon" aria-hidden="true"><use href="#refresh-icon"/></svg>Обновить
+          </button>
           <label class="sort-box" id="sort-box" hidden>
             <svg class="icon"><use href="#sort-icon"/></svg>
             <select id="sort" aria-label="Сортировка вакансий">
@@ -101,6 +106,10 @@
             </select>
             <svg class="icon"><use href="#down"/></svg>
           </label>
+        </div>
+        <div id="refresh-feedback" hidden>
+          <span id="refresh-note" role="status"></span>
+          <button id="stop-waiting" hidden>Перестать ждать</button>
         </div>
         <div id="refine" hidden>
           <label class="site-filter" id="source-box">
@@ -125,8 +134,8 @@
           <div id="cities"></div>
         </section>
         <section class="panel" id="updates">
-          <div class="panel-title"><svg class="icon"><use href="#calendar"/></svg><h3>Ежедневная лента</h3></div>
-          <div id="status" role="status">Проверяем обновления…</div>
+          <div class="panel-title"><svg class="icon"><use href="#calendar"/></svg><h3>Обновление вакансий</h3></div>
+          <div id="status" role="status">Загружаем список…</div>
           <p id="sync"></p>
           <button class="text-button" id="help">Как подключить <svg class="icon"><use href="#arrow"/></svg></button>
         </section>
@@ -310,13 +319,31 @@
   <footer class="wrap">HekimBul · Условия работы и требования к диплому уточняйте у работодателя.</footer>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog"><button class="plain" aria-label="Закрыть"><svg class="icon"><use href="#close"/></svg></button></form>
-    <h2 id="guide-title">Ежедневная лента</h2>
+    <h2 id="guide-title">Обновление вакансий</h2>
     <p>Поиск на сайтах доступен сразу. Чтобы видеть объявления здесь, владельцу приложения нужно подключить поиск Google через SerpApi.</p>
     <ol>
       <li>Получите ключ в <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">SerpApi</a> и проверьте лимит запросов.</li>
       <li>Сохраните ключ как секрет <code>SERPAPI_KEY</code> в настройках среды, затем перезапустите сервер. Для GitHub Pages следуйте инструкции в README.</li>
     </ol>
-    <p>Сервер выполняет три поисковых запроса по площадкам и объявлениям работодателей при первом запуске и ежедневно в 08:00 по Стамбулу. Время запуска GitHub Actions может отличаться.</p>
+    <p>Откройте сайт через сервер и нажмите «Обновить». Один поиск использует три запроса SerpApi. Пока вы не нажмёте кнопку, список останется прежним.</p>
+  </dialog>
+  <dialog id="github-guide" aria-labelledby="github-title">
+    <form method="dialog"><button class="plain" aria-label="Закрыть"><svg class="icon"><use href="#close"/></svg></button></form>
+    <h2 id="github-title">Обновить вакансии</h2>
+    <p>Поиск запускает владелец сайта. Одно обновление использует три запроса SerpApi.</p>
+    <p>В GitHub нажмите <strong>Run workflow</strong> и подтвердите запуск с настройками по умолчанию. Вернитесь сюда, и новый список появится после публикации.</p>
+    <a id="open-actions" class="primary" href="https://github.com/shadiyarmomyn/Shadii/actions/workflows/pages.yml" target="_blank" rel="noopener noreferrer">Открыть GitHub <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+    <details id="quick-setup">
+      <summary>Обновлять в один клик</summary>
+      <form id="connect-github" autocomplete="off" method="dialog">
+        <p>Создайте <a href="https://github.com/settings/personal-access-tokens/new?name=HekimBul&amp;target_name=shadiyarmomyn&amp;actions=write&amp;expires_in=30" target="_blank" rel="noopener noreferrer">токен GitHub с ограниченным доступом</a>. Выберите только репозиторий <strong>Shadii</strong> и разрешение <strong>Actions → Read and write</strong>.</p>
+        <label for="github-token">Токен GitHub</label>
+        <input id="github-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required pattern="github_pat_[A-Za-z0-9_]+" title="Нужен токен GitHub, начинающийся с github_pat_">
+        <p class="token-note">Токен отправляется только в GitHub и хранится в памяти до перезагрузки этой страницы. Ключ SerpApi вводить не нужно.</p>
+        <button class="primary">Подключить и обновить</button>
+      </form>
+      <button id="disconnect-github" class="text-button" hidden>Забыть токен в этой вкладке</button>
+    </details>
   </dialog>
 </body>
 </html>

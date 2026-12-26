@@ -1,12 +1,10 @@
 name: HekimBul Pages
 
 on:
-  schedule:
-    - cron: '0 5 * * *' # 08:00 in Istanbul
   workflow_dispatch:
     inputs:
-      allow_manual:
-        description: "First deployment only: allow direct search if the feed is unavailable"
+      publish_only:
+        description: "Только опубликовать сайт, сохранив список вакансий"
         type: boolean
         default: false
 
@@ -31,15 +29,17 @@ jobs:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -v
       - name: Check job board links
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.publish_only
         run: python3 tests/check_directory.py
-      - name: Update vacancies
+      - name: Keep published vacancies
+        if: inputs.publish_only
+        run: python3 publish.py --reuse
+      - name: Update vacancies on request
+        if: ${{ !inputs.publish_only }}
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
-          ALLOW_MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_manual }}
         run: python3 publish.py
       - name: Check listing cards
-        if: github.event_name == 'workflow_dispatch'
         run: python3 tests/check_feed.py
       - uses: actions/upload-pages-artifact@v3
         with:

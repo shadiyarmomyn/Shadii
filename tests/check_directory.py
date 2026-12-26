@@ -1,4 +1,4 @@
-"""Report broken board links on manual releases without interrupting daily refreshes."""
+"""Report inaccessible board links without interrupting a release."""
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from pathlib import Path

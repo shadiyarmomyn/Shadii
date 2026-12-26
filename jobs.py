@@ -1,4 +1,4 @@
-"""Fetch a daily, deduplicated snapshot of Turkish physician vacancies."""
+"""Fetch a deduplicated snapshot of Turkish physician vacancies."""
 from collections import Counter
 import hashlib
 import json
@@ -388,7 +388,7 @@ def search(query, key):
 
 def snapshot(key, *, include_details=False):
     if not key:
-        raise FeedError("Set SERPAPI_KEY to enable the automatic feed")
+        raise FeedError("Set SERPAPI_KEY to refresh vacancies")
     jobs = {}
     for number, query in enumerate(QUERIES, 1):
         rows = search(query, key)

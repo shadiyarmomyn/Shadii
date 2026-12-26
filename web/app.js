@@ -301,27 +301,26 @@ function updateCount() {
 }
 
 function syncStatus() {
-  const status = byId("status");
-  const stamp = feed.updatedAt && new Date(feed.updatedAt);
-  const outdated = stamp && Date.now() - stamp.getTime() > 26 * 3600000;
-  const state = feed.state === "ready" && outdated ? "stale" : feed.state;
   const labels = {
-    loading: "Обновляем список…", manual: "Источник не подключён",
-    ready: "Источник подключён", error: "Ошибка обновления", stale: "Данные устарели",
+    loading: "Загружаем список…", manual: "Поиск на сайтах",
+    idle: "Готово к поиску", ready: "По запросу", error: "Список недоступен",
   };
-  status.textContent = labels[state];
-  status.className = state;
-  const last = stamp ? "Последнее обновление " + stampFormat.format(stamp) + " по Стамбулу. " : "";
+  const status = byId("status");
+  status.textContent = labels[feed.state];
+  status.className = feed.state;
+  const last = feed.updatedAt ? "Последнее обновление " + stampFormat.format(new Date(feed.updatedAt)) +
+    " по Стамбулу. " : "";
   const notes = {
-    loading: "Ищем вакансии на турецких сайтах.",
-    manual: "Подключите SerpApi, чтобы получать свежие вакансии каждый день в 08:00 по Стамбулу.",
-    ready: "Плановое обновление каждый день в 08:00.",
-    error: "Не удалось получить свежие вакансии. Доступен поиск на сайтах.",
-    stale: "Проверьте расписание обновлений.",
+    loading: "Открываем сохранённые вакансии.",
+    manual: "Для нового поиска через SerpApi нужен сервер с ключом.",
+    ready: "Нажмите «Обновить», когда понадобится новый поиск.",
+    idle: "Нажмите «Обновить», чтобы найти вакансии.",
+    error: "Не удалось загрузить список. Проверьте соединение.",
   };
-  byId("sync").textContent = last + notes[state];
-  byId("help").hidden = state === "loading" || state === "ready";
-  byId("help").firstChild.textContent = state === "manual" ? "Как подключить " : "Настройки ленты ";
+  byId("sync").textContent = last + notes[feed.state];
+  byId("help").hidden = feed.state === "loading" || (!onPages && feed.state !== "manual");
+  byId("help").firstChild.textContent = onPages ? "Настроить обновление " : "Как подключить ";
+  updates.sync();
 }
 
 function fold(value) {
@@ -453,8 +452,9 @@ function render() {
     byId("links").replaceChildren(...searches);
     byId("more").hidden = false;
   } else {
-    heading.textContent = "Поиск на сайтах" + (city ? " · " + city : "");
-    intro.textContent = "Выберите площадку, чтобы открыть вакансии по специальности.";
+    heading.textContent = "Вакансии" + (city ? " · " + city : "");
+    intro.textContent = feed.state === "idle" ? "Нажмите «Обновить» для первого поиска или выберите площадку ниже." :
+      "Выберите площадку, чтобы открыть вакансии по специальности.";
     list.append(...searches);
   }
 }
@@ -525,7 +525,6 @@ byId("reset").onclick = () => {
   byId("unseen").checked = false;
   applyFilters(false);
 };
-byId("help").onclick = () => byId("guide").showModal();
 
 function feedOptions() {
   const source = byId("source");
@@ -556,33 +555,19 @@ function feedOptions() {
   }
 }
 
-async function loadFeed() {
-  const previous = JSON.stringify(feed);
-  try {
-    const response = await fetch("jobs.json", {cache: "no-store"});
-    if (!response.ok) throw new Error("Feed unavailable");
-    const data = await response.json();
-    if (!Array.isArray(data.jobs)) throw new Error("Invalid feed");
-    feed = data;
-  } catch {
-    feed = {...feed, state: "error"};
-  }
-  if (JSON.stringify(feed) !== previous) {
-    feedOptions();
-    render();
-  } else {
-    syncStatus();
-  }
-  setTimeout(loadFeed, feed.state === "loading" ? 4000 : 60000);
+function showFeed(data) {
+  feed = data;
+  feedOptions();
+  render();
 }
 
+const updates = setupRefresh();
 const hospitalDirectory = createHospitalDirectory();
 for (const place of provinces) byId("city").add(new Option(place, place));
-feedOptions();
-if (window.location.protocol === "file:") {
-  feed.state = "manual";
-  render();
+if (location.protocol === "file:") {
+  showFeed({...feed, state: "manual"});
 } else {
-  render();
-  loadFeed();
+  showFeed(feed);
+  // Opening the page reads the saved list once, without initiating a search.
+  savedFeed().then(showFeed).catch(() => showFeed({...feed, state: "error"}));
 }

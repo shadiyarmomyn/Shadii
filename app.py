@@ -1,4 +1,4 @@
-"""Local server with daily refresh, or a one-shot build for static hosting."""
+"""Serve the last saved list and search only on an explicit refresh."""
 import argparse
 import json
 import logging
@@ -6,17 +6,16 @@ import mimetypes
 import os
 import tempfile
 import threading
-import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from jobs import FeedError, ISTANBUL, WEB, snapshot
+from jobs import FeedError, WEB, snapshot
 
 CACHE = WEB / "jobs.json"
 ASSETS = {"index.html", "styles.css", "app.js", "istanbul.svg", "provinces.js", "icon.svg",
-          "hospitals.js", "hospitals-data.js", "contacts.js", "hospital.svg"}
+          "refresh.js", "hospitals.js", "hospitals-data.js", "contacts.js", "hospital.svg"}
 
 
 def refresh(key):
@@ -45,40 +44,55 @@ def cached():
     return {"updatedAt": None, "jobs": []}
 
 
-def last_run_time(now):
-    today = now.replace(hour=8, minute=0, second=0, microsecond=0)
-    return today if now >= today else today - timedelta(days=1)
-
-
-def scheduler(server, key):
-    last = server.feed["updatedAt"]
-    attempted = datetime.fromisoformat(last) if last else None
-    while True:
-        now = datetime.now(ISTANBUL)
-        if not attempted or attempted < last_run_time(now):
-            attempted = now
-            server.feed = dict(server.feed, state="loading")
-            try:
-                server.feed = refresh(key)
-            except Exception as exc:
-                # Do not log a traceback or URL that could contain the API key.
-                logging.error("Refresh failed: %s", exc if isinstance(exc, FeedError) else type(exc).__name__)
-                server.feed = dict(server.feed, state="error")
-        time.sleep(30)
+class VacancyServer(ThreadingHTTPServer):
+    def __init__(self, address, key):
+        super().__init__(address, Handler)
+        self.key = key
+        self.refresh_lock = threading.Lock()
+        self.feed = cached()
+        state = "ready" if self.feed["updatedAt"] else "idle"
+        self.feed["state"] = state if key else "manual"
 
 
 class Handler(BaseHTTPRequestHandler):
+    def send_json(self, data, status=200):
+        self.send_bytes(json.dumps(data, ensure_ascii=False).encode(), "application/json", status)
+
+    def do_POST(self):
+        if self.path != "/refresh":
+            return self.send_error(404)
+        # A cross-origin form cannot set this header. Do not allow CORS on this server.
+        origin = self.headers.get("Origin")
+        if (self.headers.get("X-HekimBul-Refresh") != "1"
+                or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"
+                or (origin and origin != "http://" + self.headers.get("Host", ""))):
+            return self.send_json({"error": "forbidden"}, 403)
+        if not self.server.key:
+            return self.send_json({"error": "unconfigured"}, 503)
+        if not self.server.refresh_lock.acquire(blocking=False):
+            return self.send_json({"error": "busy"}, 409)
+        try:
+            data = refresh(self.server.key)
+            self.server.feed = data
+        except Exception as exc:
+            # Never expose a provider URL, response or API key.
+            logging.error("Refresh failed: %s", exc if isinstance(exc, FeedError) else type(exc).__name__)
+            return self.send_json({"error": "failed"}, 502)
+        finally:
+            self.server.refresh_lock.release()
+        self.send_json(data)
+
     def do_GET(self):
         path = urlsplit(self.path).path.removeprefix("/") or "index.html"
         if path == "jobs.json":
-            content = json.dumps(self.server.feed, ensure_ascii=False).encode()
-        elif path in ASSETS:
-            content = (WEB / path).read_bytes()
-        else:
-            self.send_error(404)
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", mimetypes.guess_type(path)[0] + "; charset=utf-8")
+            return self.send_json(self.server.feed)
+        if path not in ASSETS:
+            return self.send_error(404)
+        self.send_bytes((WEB / path).read_bytes(), mimetypes.guess_type(path)[0])
+
+    def send_bytes(self, content, mime, status=200):
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -100,12 +114,7 @@ def main():
         except FeedError as exc:
             raise SystemExit(str(exc)) from None
         return
-    with ThreadingHTTPServer((args.host, args.port), Handler) as server:
-        data = cached()
-        state = "ready" if data["updatedAt"] else "loading"
-        server.feed = dict(data, state=state if key else "manual")
-        if key:
-            threading.Thread(target=scheduler, args=(server, key), daemon=True).start()
+    with VacancyServer((args.host, args.port), key) as server:
         logging.info("HekimBul listening on %s:%s (%s)", *server.server_address, server.feed["state"])
         try:
             server.serve_forever()

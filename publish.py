@@ -1,24 +1,40 @@
-"""Prepare the Pages artifact. Never replace a working feed on a scheduled failure."""
+"""Publish a manually requested search or carry forward the published feed as-is."""
+import argparse
 from collections import Counter
+from datetime import datetime
 import json
 import logging
 import os
+from urllib.request import urlopen
 
 from app import CACHE, refresh
 from jobs import FeedError
 
 
-def build(key, *, allow_manual=False):
+def reuse_published():
+    """A UI-only release must never spend SerpApi quota or clear the last working list."""
+    url = "https://shadiyarmomyn.github.io/Shadii/jobs.json"
+    try:
+        with urlopen(url, timeout=25) as response:
+            content = response.read(2_000_000)
+        feed = json.loads(content)
+        stamp = datetime.fromisoformat(feed["updatedAt"])
+        if stamp.tzinfo is None or feed["state"] != "ready" or not isinstance(feed["jobs"], list):
+            raise ValueError("No published feed")
+    except (OSError, KeyError, ValueError, TypeError):
+        print("::error::Could not read the previous list. Publication stopped without searching.")
+        return 1
+    CACHE.write_bytes(content)
+    print(f"::notice::Reused {len(feed['jobs'])} published vacancies from {stamp.isoformat()}")
+    return 0
+
+
+def build(key):
     try:
         data = refresh(key)
     except FeedError as error:
-        # FeedError contains only a local message or HTTP status, never the API response.
-        if not allow_manual:
-            print(f"::error::{error}")
-            return 1
-        print(f"::warning::{error}. Publishing direct search only.")
-        CACHE.write_text(json.dumps({"state": "manual", "jobs": [], "updatedAt": None}),
-                         encoding="utf-8")
+        print(f"::error::{error}")
+        return 1
     else:
         counts = Counter(job["role"] for job in data["jobs"])
         print(f"::notice::Google Search: {len(data['jobs'])} vacancies after filtering "
@@ -37,6 +53,10 @@ def build(key, *, allow_manual=False):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reuse", action="store_true", help="Publish the UI with the existing list")
+    if parser.parse_args().reuse:
+        raise SystemExit(reuse_published())
     if os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("::notice::%(message)s"))
@@ -44,5 +64,4 @@ if __name__ == "__main__":
             logger = logging.getLogger(name)
             logger.addHandler(handler)
             logger.setLevel(logging.INFO)
-    raise SystemExit(build(os.getenv("SERPAPI_KEY", "").strip(),
-                           allow_manual=os.getenv("ALLOW_MANUAL") == "true"))
+    raise SystemExit(build(os.getenv("SERPAPI_KEY", "").strip()))
